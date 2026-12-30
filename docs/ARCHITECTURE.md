@@ -58,7 +58,7 @@ Layer separation is not merely a documentation guideline; it is automatically en
 |---|---|---|---|
 | **Pure Domain Core** | `dauernav_core` | C++20 standard library only (and Eigen in future milestones) | `rclcpp`, `nav2_*`, `tf2`, `gz`, `sensor_msgs`, Linux sockets/CAN |
 | **ROS 2 Adapters** | `dauernav_vehicle`, future `dauernav_control`, `dauernav_estimation` | `dauernav_core`, ROS 2 (`rclcpp`, `nav2_*`, `tf2`) | `DauerCollect` internals, simulator GUI code |
-| **Description / Bringup** | Future `dauernav_description`, `dauernav_bringup` | URDF/Xacro, YAML, launch files, Gazebo worlds | Control or state-estimation logic embedded in launch files |
+| **Description / Bringup** | `dauernav_description`, `dauernav_bringup` | URDF/Xacro, YAML, launch files, Gazebo worlds, observability layouts | Control or state-estimation logic embedded in launch files |
 | **Vehicle Bus Bridge** | Future `dauernav_can_bridge` | `dauernav_core`, ROS 2, SocketCAN (`linux/can.h`) | `DauerCollect` internal headers or classes |
 
 ## 3. Software Engineering & Modularity Architecture

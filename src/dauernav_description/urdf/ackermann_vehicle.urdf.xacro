@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="dauernav_vehicle">
+  <xacro:arg name="controllers_yaml" default=""/>
+
+  <xacro:include filename="$(find dauernav_description)/urdf/materials.xacro"/>
+  <xacro:include filename="$(find dauernav_description)/urdf/inertia_macros.xacro"/>
+  <xacro:include filename="$(find dauernav_description)/urdf/vehicle_properties.xacro"/>
+  <xacro:include filename="$(find dauernav_description)/urdf/wheels.xacro"/>
+  <xacro:include filename="$(find dauernav_description)/urdf/sensors.xacro"/>
+  <xacro:include filename="$(find dauernav_description)/urdf/ros2_control.xacro"/>
+
+  <!-- Ground projection frame (REP-105). -->
+  <link name="base_footprint"/>
+
+  <!-- Kinematic origin at rear-axle center (REP-103 / ADR-0002). -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="${chassis_center_x} 0.0 ${chassis_center_z}" rpy="0 0 0"/>
+      <mass value="${chassis_mass}"/>
+      <xacro:box_inertia
+        mass="${chassis_mass}"
+        x="${chassis_length}"
+        y="${chassis_width}"
+        z="${chassis_height}"/>
+    </inertial>
+
+    <!-- Primary chassis frame. -->
+    <visual>
+      <origin xyz="${chassis_center_x} 0.0 ${chassis_center_z}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="dauernav_amber"/>
+    </visual>
+
+    <!-- Sensor mast / electronics deck (visual reference). -->
+    <visual>
+      <origin xyz="${lidar_x} 0.0 ${(chassis_center_z + chassis_height / 2.0 + lidar_z) / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="${lidar_z - (chassis_center_z + chassis_height / 2.0)}"/>
+      </geometry>
+      <material name="dauernav_charcoal"/>
+    </visual>
+
+    <!-- Rear and front axle beams (visual reference). -->
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="${pi / 2.0} 0 0"/>
+      <geometry>
+        <cylinder radius="0.055" length="${track_width - wheel_width}"/>
+      </geometry>
+      <material name="dauernav_charcoal"/>
+    </visual>
+    <visual>
+      <origin xyz="${wheelbase} 0.0 0.0" rpy="${pi / 2.0} 0 0"/>
+      <geometry>
+        <cylinder radius="0.045" length="${track_width - wheel_width}"/>
+      </geometry>
+      <material name="dauernav_charcoal"/>
+    </visual>
+
+    <collision>
+      <origin xyz="${chassis_center_x} 0.0 ${chassis_center_z}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0.0 0.0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:rear_wheel side="left" y_reflect="1.0"/>
+  <xacro:rear_wheel side="right" y_reflect="-1.0"/>
+  <xacro:front_steered_wheel side="left" y_reflect="1.0"/>
+  <xacro:front_steered_wheel side="right" y_reflect="-1.0"/>
+
+  <xacro:vehicle_sensors/>
+  <xacro:vehicle_ros2_control controllers_yaml="$(arg controllers_yaml)"/>
+</robot>

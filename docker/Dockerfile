@@ -23,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     libclang-rt-18-dev \
     libgtest-dev \
+    liburdfdom-tools \
     ninja-build \
     python3-colcon-common-extensions \
     python3-pytest \
@@ -33,6 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-rclcpp-lifecycle \
     ros-jazzy-tf2 \
     ros-jazzy-tf2-geometry-msgs \
+    ros-jazzy-xacro \
     shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
@@ -64,7 +66,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-rviz2 \
     ros-jazzy-slam-toolbox \
     ros-jazzy-teleop-twist-keyboard \
-    ros-jazzy-xacro \
     && rm -rf /var/lib/apt/lists/*
 
 # Source ROS 2 automatically in interactive shells inside the dev container.

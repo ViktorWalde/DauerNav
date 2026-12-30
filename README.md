@@ -17,21 +17,32 @@ across the real vehicle bus boundary (**SocketCAN / SAE J1939**).
 
 ## Current Status
 
-**M0 (Foundation, Modular Architecture, and Local/Remote CI):**
+**M0 (Foundation, Modular Architecture, and Local/Remote CI) — Completed:**
 - Architecture, software modularity standards, ADRs (`ADR-0001`..`ADR-0004`), complete module
   catalog with dependency graphs, and roadmap (`M0..M5`) documented under [`docs/`](docs/).
 - Multi-stage Docker image (`ci` lean target + `dev` interactive target with Gazebo Harmonic,
   Nav2, SLAM, EKF, Foxglove, and AMD GPU acceleration via `/dev/dri`).
 - Pure C++20 package `dauernav_core` decomposed into single-responsibility modules (SE(2) geometry,
-  domain validation, Ackermann physical parameters, bicycle kinematics, steering rate limiter, and
-  Open/Closed `PoseIntegrator` interface with Euler and RK2 midpoint implementations).
+  domain validation, Ackermann physical parameters, bicycle kinematics, steering rate limiter,
+  Open/Closed `PoseIntegrator` interface, and SE(2) `odometry_metrics` evaluator).
 - ROS 2 package `dauernav_vehicle` with a single-responsibility `odometry_converter` adapter and
   a `KinematicsNode` (`rclcpp_lifecycle`) orchestrator using dependency injection.
 - Reproducible local and GitHub Actions CI (`ci/run-local.sh` + `.github/workflows/ci.yml`) with
-  intrinsic static gates (layer boundaries & DAG `layers.py`, anti-god-file / fan-out /
-  bidirectional map sync `modularity.py`, DRY duplication `duplication.py`, `shellcheck`,
+  intrinsic static gates (`layers.py`, `modularity.py`, `duplication.py`, `shellcheck`,
   `clang-format`, `cppcheck`, `clang-tidy` with `WarningsAsErrors` + complexity/size limits), full
   `colcon` build/test, and strict sanitizers (`ASan` + `UBSan`).
+
+**M1 (Ackermann Vehicle in Gazebo Harmonic + Observability) — Completed:**
+- Modular `dauernav_description` package (Ackermann URDF/Xacro, `wheelbase = 2.4 m`,
+  `track_width = 1.6 m`, calibrated Force-Dependent Slip tires, noisy 100 Hz IMU, noisy 10 Hz 2D
+  LiDAR, `gz_ros2_control`, and Gazebo ground-truth odometry).
+- `dauernav_bringup` package with 52 m x 36 m Gazebo Harmonic yard/warehouse world
+  (`dauernav_yard.sdf`), `ros2_control` (`ackermann_steering_controller`), `ros_gz_bridge`,
+  `foxglove_bridge` (`:8765`), and saved Foxglove Studio, PlotJuggler, and RViz2 layouts.
+- Reproducible MCAP telemetry workflow (`tools/teleop_m1.sh`, `tools/drive_m1_demo.py`,
+  `tools/record_m1_bag.sh`, `tools/eval_odometry_mcap.py`) quantifying raw wheel odometry drift vs.
+  ground truth (`32.36 m` maneuver baseline: Position RMSE `0.725 m`, final drift `0.958 m` /
+  `2.96%`, Yaw RMSE `8.87 deg`).
 
 ## Documentation
 
@@ -70,9 +81,24 @@ Inside the `dev` container:
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install --cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 source install/setup.bash
-colcon test --event-handlers console_cohesion+
-colcon test-result --verbose
+
+# Launch Gazebo Harmonic yard world + ros2_control + foxglove_bridge (:8765)
+ros2 launch dauernav_bringup sim_yard.launch.py
+# Or headless server mode:
+ros2 launch dauernav_bringup sim_yard.launch.py headless:=true
 ```
+
+In separate terminals inside the `dev` container:
+
+```bash
+./tools/teleop_m1.sh                                   # interactive keyboard teleoperation
+./tools/record_m1_bag.sh bags/m1_demo                  # record MCAP bag
+./tools/drive_m1_demo.py                               # deterministic calibration maneuver
+./tools/eval_odometry_mcap.py bags/m1_demo             # quantify wheel odom vs. ground truth
+```
+
+Saved observability layouts live in `src/dauernav_bringup/config/` (`foxglove_m1_layout.json`,
+`plotjuggler_m1_layout.xml`, `rviz_m1.rviz`).
 
 ## Repository Layout
 
@@ -94,9 +120,15 @@ colcon test-result --verbose
 │   ├── ROADMAP.md
 │   └── adr/
 ├── src/
-│   ├── dauernav_core/          Pure C++20 library (zero ROS 2): Ackermann kinematics + SE(2)
-│   └── dauernav_vehicle/       ROS 2 package (ament_cmake): lifecycle adapter over dauernav_core
+│   ├── dauernav_core/          Pure C++20 library (zero ROS 2): Ackermann kinematics, SE(2), metrics
+│   ├── dauernav_vehicle/       ROS 2 package (ament_cmake): lifecycle adapter over dauernav_core
+│   ├── dauernav_description/   Modular Ackermann URDF/Xacro, inertias, sensors, ros2_control
+│   └── dauernav_bringup/       Gazebo Harmonic yard world, controllers, bridge, launch, layouts
 └── tools/
+    ├── drive_m1_demo.py        Deterministic sim-time Ackermann maneuver driver
+    ├── eval_odometry_mcap.py   Offline MCAP ground-truth vs. wheel odometry RMSE evaluator
+    ├── record_m1_bag.sh        Reproducible M1 MCAP bag recorder
+    ├── teleop_m1.sh            Stamped keyboard teleoperation wrapper (/cmd_vel)
     ├── hooks/                  Versioned Git pre-commit and pre-push hooks
     └── install-hooks.sh        Hook installer for local clones
 ```

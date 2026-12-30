@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <material name="dauernav_amber">
+    <color rgba="0.88 0.58 0.08 1.0"/>
+  </material>
+  <material name="dauernav_charcoal">
+    <color rgba="0.18 0.20 0.22 1.0"/>
+  </material>
+  <material name="dauernav_tire">
+    <color rgba="0.09 0.09 0.10 1.0"/>
+  </material>
+  <material name="dauernav_hub">
+    <color rgba="0.72 0.75 0.78 1.0"/>
+  </material>
+  <material name="dauernav_sensor">
+    <color rgba="0.12 0.55 0.78 1.0"/>
+  </material>
+</robot>

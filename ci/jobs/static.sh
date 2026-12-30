@@ -18,7 +18,7 @@ printf '==> [static] DRY code duplication check\n'
 python3 -I ci/checks/duplication.py
 
 printf '==> [static] ShellCheck\n'
-shellcheck -x docker/dev.sh ci/run-local.sh ci/jobs/*.sh tools/install-hooks.sh tools/hooks/*
+shellcheck -x docker/dev.sh ci/run-local.sh ci/jobs/*.sh tools/*.sh tools/hooks/*
 
 printf '==> [static] clang-format\n'
 mapfile -t cpp_files < <(find src -type f \( -name '*.hpp' -o -name '*.cpp' \) | sort)

@@ -3,7 +3,7 @@
 Each milestone delivers an executable, testable, and measurable system before advancing to the next.
 Directories and packages are introduced only in the milestone where they become active.
 
-## M0 — Foundation, Modular Architecture, and CI *(current)*
+## M0 — Foundation, Modular Architecture, and CI *(completed)*
 **Goal:** Reproducible environment, modular pure C++20 core decoupled from ROS 2, first ROS 2
 lifecycle adapter node, enforced modularity/SOLID standards, and passing local/remote CI gates.
 
@@ -22,24 +22,30 @@ lifecycle adapter node, enforced modularity/SOLID standards, and passing local/r
 
 ---
 
-## M1 — Ackermann Vehicle in Gazebo Harmonic + Observability
+## M1 — Ackermann Vehicle in Gazebo Harmonic + Observability *(completed)*
 **Goal:** Observe the simulated vehicle responding to commands with noisy sensors and real-time
 visual inspection.
 
 **Deliverables:**
-- `dauernav_description` package (Ackermann URDF/Xacro with coherent inertia and sensors: 2D LiDAR,
-  IMU, wheel odometry).
-- `dauernav_bringup` package with a Gazebo Harmonic world (yard/warehouse with corridors and
-  obstacles) and `ros2_control` (`ackermann_steering_controller`).
-- `foxglove_bridge` + saved Foxglove Studio and PlotJuggler layouts comparing ground truth against
-  raw wheel odometry (demonstrating slip-induced drift).
+- `dauernav_description` package (modular Ackermann URDF/Xacro with coherent positive-definite
+  inertias, Force-Dependent Slip tire physics, noisy 2D GPU LiDAR, noisy 100 Hz IMU, `gz_ros2_control`,
+  and Gazebo ground-truth odometry publisher).
+- `dauernav_bringup` package with a 52 m x 36 m Gazebo Harmonic yard/warehouse world (corridors,
+  racks, crates, silos), `ros2_control` (`ackermann_steering_controller`), and `ros_gz_bridge`.
+- `foxglove_bridge` + saved Foxglove Studio, PlotJuggler, and RViz2 layouts comparing ground truth
+  (`/ground_truth/odom`) against raw wheel odometry (`/wheel_odom`).
+- Pure C++20 `dauernav_core/odometry_metrics` module + reproducible MCAP recording/driving/evaluation
+  tools (`tools/teleop_m1.sh`, `tools/drive_m1_demo.py`, `tools/record_m1_bag.sh`,
+  `tools/eval_odometry_mcap.py`).
 
 **Definition of Done:** Smooth teleoperation in Gazebo; reproducible `.mcap` recording; raw
-odometry vs. ground-truth error quantified.
+odometry vs. ground-truth error quantified (verified M1 baseline over 32.36 m deterministic
+U-turn + S-curve maneuver: Position RMSE `0.725 m`, final drift `0.958 m` / `2.96%`, Yaw RMSE
+`8.87 deg`).
 
 ---
 
-## M2 — State Estimation (EKF) and SLAM
+## M2 — State Estimation (EKF) and SLAM *(next)*
 **Goal:** Master uncertainty modeling, sensor fusion, and mapping/localization under noisy sensors.
 
 **Deliverables:**

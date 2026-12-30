@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Authoritative Ackermann vehicle geometry and physical parameters (SI units, REP-103). -->
+  <xacro:property name="wheelbase" value="2.4"/>
+  <xacro:property name="track_width" value="1.6"/>
+  <xacro:property name="half_track" value="${track_width / 2.0}"/>
+
+  <xacro:property name="wheel_radius" value="0.35"/>
+  <xacro:property name="wheel_width" value="0.26"/>
+  <xacro:property name="wheel_mass" value="22.0"/>
+
+  <xacro:property name="steer_knuckle_radius" value="0.08"/>
+  <xacro:property name="steer_knuckle_length" value="0.14"/>
+  <xacro:property name="steer_knuckle_mass" value="8.0"/>
+  <xacro:property name="max_steering_angle" value="0.55"/>
+
+  <!-- Chassis width (0.95 m) preserves clearance for front wheels at full steering lock. -->
+  <xacro:property name="chassis_length" value="3.2"/>
+  <xacro:property name="chassis_width" value="0.95"/>
+  <xacro:property name="chassis_height" value="0.45"/>
+  <xacro:property name="chassis_mass" value="600.0"/>
+  <xacro:property name="chassis_center_x" value="${wheelbase / 2.0}"/>
+  <xacro:property name="chassis_center_z" value="0.30"/>
+
+  <!-- Sensor placements relative to base_link (rear-axle center). -->
+  <xacro:property name="imu_x" value="${wheelbase / 2.0}"/>
+  <xacro:property name="imu_y" value="0.0"/>
+  <xacro:property name="imu_z" value="0.40"/>
+  <xacro:property name="imu_mass" value="0.5"/>
+
+  <xacro:property name="lidar_x" value="2.45"/>
+  <xacro:property name="lidar_y" value="0.0"/>
+  <xacro:property name="lidar_z" value="0.88"/>
+  <xacro:property name="lidar_mass" value="1.2"/>
+
+  <!-- Tire friction and ODE Force-Dependent Slip (FDS, units: (m/s)/N for ~700 kg vehicle):
+       low longitudinal slip for crisp traction, moderate lateral slip for realistic cornering drift. -->
+  <xacro:property name="rear_tire_mu" value="1.05"/>
+  <xacro:property name="rear_tire_mu2" value="0.85"/>
+  <xacro:property name="front_tire_mu" value="1.00"/>
+  <xacro:property name="front_tire_mu2" value="0.85"/>
+  <xacro:property name="tire_slip1" value="0.00004"/>
+  <xacro:property name="tire_slip2" value="0.0004"/>
+</robot>

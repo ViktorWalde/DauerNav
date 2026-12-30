@@ -1,0 +1,40 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    ackermann_steering_controller:
+      type: ackermann_steering_controller/AckermannSteeringController
+
+ackermann_steering_controller:
+  ros__parameters:
+    # ROS 2 Jazzy steering_controllers_library requires [right_joint, left_joint] ordering.
+    traction_joints_names:
+      - rear_right_wheel_joint
+      - rear_left_wheel_joint
+    steering_joints_names:
+      - front_right_steer_joint
+      - front_left_steer_joint
+
+    # Authoritative Ackermann vehicle dimensions (must match dauernav_description).
+    wheelbase: 2.4
+    traction_track_width: 1.6
+    steering_track_width: 1.6
+    traction_wheels_radius: 0.35
+
+    # Closed-loop wheel-encoder odometry using rear velocity and front steering position feedback.
+    open_loop: false
+    position_feedback: false
+    reduce_wheel_speed_until_steering_reached: false
+    velocity_rolling_window_size: 5
+    reference_timeout: 1.0
+
+    # REP-105 coordinate frames; TF publishing enabled in M1 (disabled in M2 when EKF owns odom->base).
+    odom_frame_id: odom
+    base_frame_id: base_footprint
+    enable_odom_tf: true
+
+    pose_covariance_diagonal: [0.02, 0.02, 0.0, 0.0, 0.0, 0.05]
+    twist_covariance_diagonal: [0.02, 0.02, 0.0, 0.0, 0.0, 0.05]

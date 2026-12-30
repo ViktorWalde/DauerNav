@@ -28,6 +28,7 @@ flowchart TD
       kin["ackermann_kinematics.hpp / .cpp\n[Critical: bicycle kinematics & wheel angles]"]
       rate["steering_rate_limiter.hpp / .cpp\n[Critical: steering slew-rate limiter]"]
       integ["pose_integrator.hpp / .cpp\n[Critical / OCP: PoseIntegrator, Euler, Midpoint]"]
+      metrics["odometry_metrics.hpp / .cpp\n[Critical: SE(2) trajectory error & drift metrics]"]
 
       params --> val
       kin --> params
@@ -36,6 +37,8 @@ flowchart TD
       rate --> val
       integ --> geo
       integ --> val
+      metrics --> geo
+      metrics --> val
     end
 
     subgraph Vehicle["dauernav_vehicle (ROS 2 Jazzy Adapter Layer)"]
@@ -50,9 +53,42 @@ flowchart TD
       node --> conv
       entry --> node
     end
+
+    subgraph Description["dauernav_description (Modular Ackermann URDF/Xacro)"]
+      xacro_top["ackermann_vehicle.urdf.xacro\n[Assembly: REP-105 vehicle model]"]
+      xacro_props["vehicle_properties.xacro\n[Single source: dimensions, mass, FDS slip]"]
+      xacro_inertia["inertia_macros.xacro\n[DRY: SI rigid-body inertia tensors]"]
+      xacro_wheels["wheels.xacro\n[Rear traction & front steered wheels]"]
+      xacro_sensors["sensors.xacro\n[Noisy IMU + 2D GPU LiDAR]"]
+      xacro_r2c["ros2_control.xacro\n[gz_ros2_control + GT OdometryPublisher]"]
+      xacro_mat["materials.xacro\n[Visual material palette]"]
+
+      xacro_top --> xacro_props
+      xacro_top --> xacro_inertia
+      xacro_top --> xacro_wheels
+      xacro_top --> xacro_sensors
+      xacro_top --> xacro_r2c
+      xacro_top --> xacro_mat
+    end
+
+    subgraph Bringup["dauernav_bringup (Gazebo Harmonic + Observability)"]
+      launch_sim["sim_yard.launch.py\n[Orchestrator: Gazebo, bridge, controllers, Foxglove]"]
+      world_sdf["dauernav_yard.sdf\n[52x36 m yard with corridors & obstacles]"]
+      ctrl_yaml["ackermann_controllers.yaml\n[ros2_control Ackermann & JSB params]"]
+      bridge_yaml["ros_gz_bridge.yaml\n[/clock, /scan, /imu/data, /ground_truth/odom]"]
+      obs_layouts["foxglove / plotjuggler / rviz configs\n[GT vs. wheel odometry inspection]"]
+
+      launch_sim --> xacro_top
+      launch_sim --> world_sdf
+      launch_sim --> ctrl_yaml
+      launch_sim --> bridge_yaml
+      launch_sim -.-> obs_layouts
+    end
 ```
 
-## 3. Runtime Control & Data Flow
+## 3. Runtime Control & Simulation Data Flow
+
+### 3.1 Pure Kinematics Lifecycle Pipeline (`dauernav_vehicle`)
 
 ```mermaid
 sequenceDiagram
@@ -80,6 +116,22 @@ sequenceDiagram
     Node->>Conv: odometry_to_ros_msg(pose_, realized, stamp, frames)
     Conv-->>Node: nav_msgs::msg::Odometry
     Node->>Pub: publish(odometry)
+```
+
+### 3.2 Gazebo Harmonic Simulation & Observability Pipeline (M1)
+
+```mermaid
+flowchart LR
+    Teleop["teleop_m1.sh / drive_m1_demo.py\n(/cmd_vel TwistStamped)"] --> Ctrl["ackermann_steering_controller\n(ros2_control)"]
+    Ctrl -- "rear vel + front steer" --> GZ["Gazebo Harmonic\n(dauernav_yard.sdf + FDS tire slip)"]
+    GZ -- "joint feedback" --> Ctrl
+    Ctrl --> WheelOdom["/wheel_odom + /tf\n(raw slip-prone odometry)"]
+    GZ --> Bridge["ros_gz_bridge\n(/clock, /scan, /imu/data,\n/ground_truth/odom)"]
+    WheelOdom --> Fox["foxglove_bridge (:8765)\nFoxglove / PlotJuggler / RViz2"]
+    Bridge --> Fox
+    WheelOdom --> Bag["record_m1_bag.sh\n(MCAP recording)"]
+    Bridge --> Bag
+    Bag --> Eval["eval_odometry_mcap.py\n(RMSE & drift report)"]
 ```
 
 ## 4. CI & Governance Pipeline Graph
@@ -117,8 +169,11 @@ flowchart LR
 | `src/dauernav_core/src/steering_rate_limiter.cpp` | Critical | Implements bounded steering-angle delta limiting per step `dt_s` |
 | `src/dauernav_core/include/dauernav_core/pose_integrator.hpp` | Critical (OCP) | Declares abstract `PoseIntegrator` interface plus `EulerPoseIntegrator` and `MidpointPoseIntegrator` |
 | `src/dauernav_core/src/pose_integrator.cpp` | Critical (OCP) | Implements first-order Euler and second-order RK2 midpoint SE(2) pose integrators |
+| `src/dauernav_core/include/dauernav_core/odometry_metrics.hpp` | Critical | Declares `PoseErrorSample`, `OdometryErrorMetrics`, streaming `OdometryErrorAccumulator`, and `evaluate_odometry_error` |
+| `src/dauernav_core/src/odometry_metrics.cpp` | Critical | Implements pure C++20 SE(2) position/heading RMSE, max/final error, path length, and drift ratio computation |
 | `src/dauernav_core/test/geometry_tests.cpp` | Test | Unit tests for `normalize_angle` and `validation` primitives |
 | `src/dauernav_core/test/ackermann_kinematics_tests.cpp` | Test | Unit tests for parameter validation, turning radius, Ackermann wheel geometry, and twist mapping |
+| `src/dauernav_core/test/odometry_metrics_tests.cpp` | Test | Unit tests for wrapped heading error, trajectory RMSE, drift ratio, reset, and invalid input handling |
 | `src/dauernav_core/test/steering_rate_limiter_tests.cpp` | Test | Unit tests for steering rate limiting and invalid `dt_s` handling |
 | `src/dauernav_core/test/pose_integrator_tests.cpp` | Test | Unit tests verifying Euler vs. Midpoint integration accuracy and polymorphic substitutability |
 | `src/dauernav_core/CMakeLists.txt` | Build | Builds, tests, and installs `dauernav_core` with strict warnings and optional sanitizers |
@@ -139,7 +194,37 @@ flowchart LR
 | `src/dauernav_vehicle/CMakeLists.txt` | Build | Builds `dauernav_vehicle_lib`, `kinematics_node`, and GTest suite via `ament_cmake` |
 | `src/dauernav_vehicle/package.xml` | Build | ROS 2 package manifest declaring `dauernav_core` and ROS 2 dependencies |
 
-### 5.3 CI, Docker, Hooks & Configuration
+### 5.3 Vehicle Description (`src/dauernav_description`)
+
+| File | Class | Responsibility |
+|---|---|---|
+| `src/dauernav_description/urdf/ackermann_vehicle.urdf.xacro` | Description | Top-level REP-105 Ackermann vehicle Xacro assembly (`base_footprint -> base_link`) |
+| `src/dauernav_description/urdf/vehicle_properties.xacro` | Description | Single authoritative definitions for Ackermann geometry, masses, sensor offsets, and FDS tire slip |
+| `src/dauernav_description/urdf/inertia_macros.xacro` | Description | Reusable SI rigid-body inertia tensor macros (`box_inertia`, `cylinder_inertia_y`, `cylinder_inertia_z`) |
+| `src/dauernav_description/urdf/materials.xacro` | Description | Shared visual material palette for chassis, hubs, tires, and sensors |
+| `src/dauernav_description/urdf/wheels.xacro` | Description | Rear driven wheel and front Ackermann steered wheel Xacro macros with tire friction |
+| `src/dauernav_description/urdf/sensors.xacro` | Description | `imu_link` and `lidar_link` frames with noisy Gazebo Harmonic IMU and 2D GPU LiDAR sensors |
+| `src/dauernav_description/urdf/ros2_control.xacro` | Description | `gz_ros2_control` hardware interfaces and Gazebo `OdometryPublisher` ground-truth plugin |
+| `src/dauernav_description/test/test_urdf_description.py` | Test | Pytest suite validating Xacro expansion, `check_urdf`, REP-105 tree, positive-definite inertias, limits, and sensors |
+| `src/dauernav_description/CMakeLists.txt` | Build | Installs URDF/Xacro resources and registers `test_urdf_description` via `ament_cmake` |
+| `src/dauernav_description/package.xml` | Build | ROS 2 package manifest for `dauernav_description` |
+
+### 5.4 Simulation Bringup & Observability (`src/dauernav_bringup`)
+
+| File | Class | Responsibility |
+|---|---|---|
+| `src/dauernav_bringup/launch/sim_yard.launch.py` | Orchestrator | Launches Gazebo Harmonic yard world, robot spawner, `ros_gz_bridge`, `ros2_control` spawners, `foxglove_bridge`, and optional RViz2 |
+| `src/dauernav_bringup/worlds/dauernav_yard.sdf` | Simulation | 52 m x 36 m Gazebo Harmonic yard/warehouse world with Ackermann-sized corridors, racks, crates, and silos |
+| `src/dauernav_bringup/config/ackermann_controllers.yaml` | Config | `controller_manager`, `joint_state_broadcaster`, and `ackermann_steering_controller` parameters |
+| `src/dauernav_bringup/config/ros_gz_bridge.yaml` | Config | Gazebo-to-ROS 2 topic bridge mappings (`/clock`, `/scan`, `/imu/data`, `/ground_truth/odom`) |
+| `src/dauernav_bringup/config/foxglove_m1_layout.json` | Observability | Saved Foxglove Studio layout comparing `/ground_truth/odom` vs. `/wheel_odom`, LiDAR `/scan`, and IMU noise |
+| `src/dauernav_bringup/config/plotjuggler_m1_layout.xml` | Observability | Saved PlotJuggler layout plotting XY trajectories, position/velocity drift, IMU yaw rate, and Ackermann wheel angles |
+| `src/dauernav_bringup/config/rviz_m1.rviz` | Observability | Pre-configured RViz2 view showing TF, vehicle model, LiDAR scan, ground truth, and wheel odometry |
+| `src/dauernav_bringup/test/test_bringup_config.py` | Test | Pytest suite cross-checking controller YAML against URDF joints, bridge config, SDF plugins, layouts, and launch syntax |
+| `src/dauernav_bringup/CMakeLists.txt` | Build | Installs launch, config, and world files and registers `test_bringup_config` via `ament_cmake` |
+| `src/dauernav_bringup/package.xml` | Build | ROS 2 package manifest for `dauernav_bringup` |
+
+### 5.5 CI, Docker, Hooks, Tools & Configuration
 
 | File | Class | Responsibility |
 |---|---|---|
@@ -155,6 +240,10 @@ flowchart LR
 | `ci/jobs/asan.sh` | CI Job | Builds and tests `dauernav_core` with Clang + `ASan` + `UBSan` + `LSan` |
 | `docker/Dockerfile` | Environment | Multi-stage image definition (`ci` lean target + `dev` Gazebo/Nav2 target) |
 | `docker/dev.sh` | Environment | Interactive development container launcher with `/dev/dri` and X11 passthrough |
+| `tools/drive_m1_demo.py` | Tooling | Deterministic sim-time `TwistStamped` driver generating reproducible M1/M2 Ackermann yard maneuvers |
+| `tools/eval_odometry_mcap.py` | Tooling | Offline MCAP evaluator computing time-aligned SE(2) position/heading RMSE and drift ratio against ground truth |
+| `tools/record_m1_bag.sh` | Tooling | Reproducible `ros2 bag record` wrapper capturing M1 topics in MCAP format |
+| `tools/teleop_m1.sh` | Tooling | Stamped keyboard teleoperation wrapper (`TwistStamped` on `/cmd_vel`) for ROS 2 Jazzy |
 | `tools/install-hooks.sh` | Tooling | Configures `core.hookspath=tools/hooks` in a local Git clone |
 | `tools/hooks/pre-commit` | Tooling | Fast commit gate: `layers.py`, `modularity.py`, `duplication.py`, and staged `clang-format` |
 | `tools/hooks/pre-push` | Tooling | Pre-push gate executing `./ci/run-local.sh pr` |
@@ -163,7 +252,7 @@ flowchart LR
 | `.editorconfig` | Config | Cross-editor indentation, charset, and newline settings |
 | `.gitignore` | Config | Excludes build artifacts, caches, rosbags/MCAP recordings, and local IDE scratch state |
 
-### 5.4 Governance, Documentation & Architecture Decision Records
+### 5.6 Governance, Documentation & Architecture Decision Records
 
 | File | Class | Responsibility |
 |---|---|---|

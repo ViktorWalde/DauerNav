@@ -21,6 +21,7 @@ add_library(dauernav_core
   src/ackermann_kinematics.cpp
   src/ackermann_params.cpp
   src/geometry.cpp
+  src/odometry_metrics.cpp
   src/pose_integrator.cpp
   src/steering_rate_limiter.cpp
   src/validation.cpp
@@ -60,6 +61,7 @@ if(BUILD_TESTING)
   add_executable(dauernav_core_tests
     test/ackermann_kinematics_tests.cpp
     test/geometry_tests.cpp
+    test/odometry_metrics_tests.cpp
     test/pose_integrator_tests.cpp
     test/steering_rate_limiter_tests.cpp
   )
