@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Checks layer boundaries, modularity guardrails, and C++ formatting for staged files.
+# Checks layer boundaries/DAG, modularity/MODULE_MAP, DRY duplication, and staged C++ formatting.
 # Intentionally fast (< 2s): full verification runs inside the CI container.
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 python3 "${repo_root}/ci/checks/layers.py"
 python3 "${repo_root}/ci/checks/modularity.py"
+python3 "${repo_root}/ci/checks/duplication.py"
 
 mapfile -t files < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cpp' '*.hpp')
 [[ ${#files[@]} -gt 0 ]] || exit 0

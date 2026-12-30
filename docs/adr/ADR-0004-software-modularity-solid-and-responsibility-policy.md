@@ -32,11 +32,21 @@ extensibility, encourages copy-pasted validation/math logic, and makes targeted 
 4. **Anti-Duplication (DRY):**
    - Numeric domain invariants live once in `validation.hpp/.cpp`; compiler warning flag sets live
      once per `CMakeLists.txt`; ROS message conversion lives once in `odometry_converter.hpp/.cpp`.
-5. **Living Module Map & Automated Enforcement:**
+5. **Intrinsic Cross-Agent Governance & Mechanical Enforcement:**
+   - The policy is anchored in versioned, agent-agnostic root contracts (`AGENTS.md` as single
+     source of truth, with thin DRY pointers in `CLAUDE.md`, `.github/copilot-instructions.md`,
+     `CONTRIBUTING.md`, and `.github/pull_request_template.md`).
    - Every repository file, responsibility class, and dependency graph is documented in
      `docs/MODULE_MAP.md`.
-   - `ci/checks/modularity.py` runs in `pre-commit` and `ci/jobs/static.sh`, failing the build if
-     any file under `src/` exceeds its line budget or is missing from `docs/MODULE_MAP.md`.
+   - Automated mechanical gates run in both `tools/hooks/pre-commit` and `ci/jobs/static.sh`:
+     - `ci/checks/layers.py`: layer isolation + acyclic header dependency graph (DAG).
+     - `ci/checks/modularity.py`: role-based line budgets, internal include fan-out limits
+       (`<= 2` entrypoint, `<= 4` critical, `<= 8` orchestrator), and bidirectional
+       `docs/MODULE_MAP.md` synchronization (missing or stale paths fail CI).
+     - `ci/checks/duplication.py`: DRY check failing on duplicated production C++ blocks (`>= 8`
+       normalized consecutive lines).
+     - `.clang-tidy` (`WarningsAsErrors: '*'`): cognitive complexity `<= 15` (`IgnoreMacros: true`),
+       function lines `<= 60`, parameters `<= 6`.
 
 ## Consequences
 

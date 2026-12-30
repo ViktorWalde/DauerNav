@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Static gates: layer boundaries, modularity guardrails, shellcheck, clang-format, cppcheck, clang-tidy.
+# Static gates: layers/DAG, modularity/MODULE_MAP, DRY duplication, shellcheck, clang-format, cppcheck, clang-tidy.
 
 set -euo pipefail
 
@@ -8,11 +8,14 @@ set +u
 source /opt/ros/jazzy/setup.bash
 set -u
 
-printf '==> [static] Architectural layer boundaries\n'
+printf '==> [static] Architectural layer boundaries & dependency DAG\n'
 python3 -I ci/checks/layers.py
 
-printf '==> [static] Modularity guardrails and MODULE_MAP coverage\n'
+printf '==> [static] Modularity guardrails, fan-out & MODULE_MAP sync\n'
 python3 -I ci/checks/modularity.py
+
+printf '==> [static] DRY code duplication check\n'
+python3 -I ci/checks/duplication.py
 
 printf '==> [static] ShellCheck\n'
 shellcheck -x docker/dev.sh ci/run-local.sh ci/jobs/*.sh tools/install-hooks.sh tools/hooks/*

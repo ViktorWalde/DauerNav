@@ -38,7 +38,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Static checks (layers, modularity, shellcheck, clang-format, cppcheck, clang-tidy)
+      - name: Static checks (layers, modularity, duplication, shellcheck, clang-format, cppcheck, clang-tidy)
         run: ./ci/run-local.sh static
 
       - name: Build and test (colcon)

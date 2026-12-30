@@ -86,9 +86,19 @@ file-by-file in [docs/MODULE_MAP.md](MODULE_MAP.md)):
    Shared numeric invariants (`validation.hpp`), domain structures (`geometry.hpp`,
    `ackermann_params.hpp`), compiler warning flags (`CMakeLists.txt`), and CI execution paths
    (`ci/run-local.sh`) have a single authoritative definition.
-5. **Automated Anti-God-File & Map Coverage Gate (`ci/checks/modularity.py`):**
-   CI enforces hard file-size budgets per architectural role and verifies that every C++ source and
-   header file under `src/` is explicitly registered in [docs/MODULE_MAP.md](MODULE_MAP.md).
+5. **Intrinsic, Agent-Agnostic Enforcement (`AGENTS.md` + CI Mechanical Gates):**
+   These standards are not passive documentation. They are embedded both as a universal
+   cross-agent contract (`AGENTS.md`, referenced by `CLAUDE.md`, `.github/copilot-instructions.md`,
+   `CONTRIBUTING.md`, and `.github/pull_request_template.md`) and as hard mechanical CI/hook gates
+   that reject violations regardless of which tool or developer edits the repository:
+   - `ci/checks/layers.py`: enforces layer boundaries and Directed Acyclic Graph (DAG) header
+     dependencies (zero circular includes).
+   - `ci/checks/modularity.py`: enforces file-size budgets, internal include fan-out caps, and
+     bidirectional synchronization with [docs/MODULE_MAP.md](MODULE_MAP.md).
+   - `ci/checks/duplication.py`: fails CI on duplicated production C++ code blocks (`>= 8`
+     normalized consecutive lines).
+   - `.clang-tidy` (`WarningsAsErrors: '*'`): enforces function cognitive complexity (`<= 15`,
+     excluding ROS logging macros), function length (`<= 60` lines), and parameter count (`<= 6`).
 
 ## 4. Architectural Invariants
 

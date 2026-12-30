@@ -21,7 +21,6 @@ Checks: >
   -misc-include-cleaner,
   -modernize-use-trailing-return-type,
   -portability-avoid-pragma-once,
-  -readability-function-cognitive-complexity,
   -readability-identifier-length,
   -readability-magic-numbers
 
@@ -29,6 +28,10 @@ WarningsAsErrors: '*'
 HeaderFilterRegex: '(^|/)src/dauernav_[^/]+/(include|src|test)/'
 FormatStyle: file
 CheckOptions:
+  readability-function-cognitive-complexity.Threshold: 15
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  readability-function-size.LineThreshold: 60
+  readability-function-size.ParameterThreshold: 6
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase

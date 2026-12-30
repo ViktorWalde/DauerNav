@@ -3,18 +3,19 @@
 This document is the authoritative inventory of **every file** in the DauerNav repository, its
 architectural layer, its responsibility class, and its dependency relationships.
 
-Completeness for all C++ files under `src/` and adherence to anti-god-file line budgets are
-automatically verified on every commit and CI run by `ci/checks/modularity.py`.
+Bidirectional completeness for all governed files in the repository, coupling fan-out limits, and
+adherence to anti-god-file line budgets are automatically verified on every commit and CI run by
+`ci/checks/modularity.py` (alongside `ci/checks/layers.py` and `ci/checks/duplication.py`).
 
 ## 1. Responsibility Classes & Anti-God-File Budgets
 
-| Class | Allowed Responsibilities | Max Lines (Header / Source) | Examples |
-|---|---|---|---|
-| **Critical (Single-Responsibility)** | Strictly **1** cohesive mathematical, validation, or pure-conversion responsibility | `100` / `150` | `geometry.*`, `validation.*`, `ackermann_kinematics.*`, `steering_rate_limiter.*`, `pose_integrator.*`, `odometry_converter.*` |
-| **Orchestrator** | At most **2** coordinating responsibilities (e.g., lifecycle + pipeline wiring); delegates math & serialization | `120` / `220` | `kinematics_node.*`, `ci/run-local.sh` |
-| **Entrypoint** | Process bootstrap only (`init` / `spin` / `shutdown`) | N/A / `60` | `main.cpp` |
-| **Test Suite** | Focused unit/integration tests for one module | N/A / `250` | `*_tests.cpp` |
-| **Tooling / Build / Docs** | Infrastructure, build definitions, CI gates, documentation | Kept minimal and single-purpose | `CMakeLists.txt`, `ci/checks/*`, `docker/*` |
+| Class | Allowed Responsibilities | Max Lines (Header / Source) | Max Internal Includes | Examples |
+|---|---|---|---|---|
+| **Critical (Single-Responsibility)** | Strictly **1** cohesive mathematical, validation, or pure-conversion responsibility | `100` / `150` | `4` | `geometry.*`, `validation.*`, `ackermann_kinematics.*`, `steering_rate_limiter.*`, `pose_integrator.*`, `odometry_converter.*` |
+| **Orchestrator** | At most **2** coordinating responsibilities (e.g., lifecycle + pipeline wiring); delegates math & serialization | `120` / `220` | `8` | `kinematics_node.*`, `ci/run-local.sh` |
+| **Entrypoint** | Process bootstrap only (`init` / `spin` / `shutdown`) | N/A / `60` | `2` | `main.cpp` |
+| **Test Suite** | Focused unit/integration tests for one module | N/A / `250` | N/A | `*_tests.cpp` |
+| **Tooling / Build / Docs** | Infrastructure, build definitions, CI gates, governance, documentation | Kept minimal and single-purpose | N/A | `AGENTS.md`, `CMakeLists.txt`, `ci/checks/*`, `docker/*` |
 
 ## 2. Package & File Dependency Graph
 
@@ -85,13 +86,15 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
+    Agent["Any AI Agent / Human"] --> Contract["AGENTS.md\n(+ CLAUDE.md, Copilot, CONTRIBUTING.md)"]
     Commit["git commit"] --> PreCommit["tools/hooks/pre-commit"]
-    PreCommit --> Layers["ci/checks/layers.py"]
-    PreCommit --> Mod["ci/checks/modularity.py"]
+    PreCommit --> Layers["ci/checks/layers.py\n(Boundaries + DAG)"]
+    PreCommit --> Mod["ci/checks/modularity.py\n(Budgets + Fan-out + Map Sync)"]
+    PreCommit --> Dup["ci/checks/duplication.py\n(DRY Check)"]
     PreCommit --> Fmt["clang-format (staged)"]
 
     Push["git push / PR"] --> Runner["ci/run-local.sh\n(Local & GitHub Actions)"]
-    Runner --> Static["ci/jobs/static.sh\n(layers, modularity, shellcheck,\nclang-format, cppcheck, clang-tidy)"]
+    Runner --> Static["ci/jobs/static.sh\n(layers, modularity, duplication,\nshellcheck, clang-format, cppcheck, clang-tidy)"]
     Runner --> BuildTest["ci/jobs/build-test.sh\n(colcon build -Werror + colcon test)"]
     Runner --> Asan["ci/jobs/asan.sh\n(clang++ ASan + UBSan + LSan)"]
 ```
@@ -141,26 +144,32 @@ flowchart LR
 | File | Class | Responsibility |
 |---|---|---|
 | `.github/workflows/ci.yml` | CI | Remote GitHub Actions workflow building the `ci` image and running `static`, `build-test`, `asan` |
+| `.github/copilot-instructions.md` | Governance | Thin DRY pointer directing GitHub Copilot to `AGENTS.md` |
+| `.github/pull_request_template.md` | Governance | Mandatory PR engineering, modularity, DRY, and CI checklist |
 | `ci/run-local.sh` | Orchestrator | Single Docker-based CI entry point shared by local hosts and GitHub Actions |
-| `ci/checks/layers.py` | CI Check | Enforces architectural layer isolation (`dauernav_core` free of ROS/Gazebo; no `dauercollect/` includes) |
-| `ci/checks/modularity.py` | CI Check | Enforces anti-god-file line budgets per role and `docs/MODULE_MAP.md` file coverage |
-| `ci/jobs/static.sh` | CI Job | Runs `layers.py`, `modularity.py`, `shellcheck`, `clang-format`, `cppcheck`, and `clang-tidy` |
+| `ci/checks/layers.py` | CI Check | Enforces layer isolation (`dauernav_core` pure; no `dauercollect/`) and acyclic header DAG |
+| `ci/checks/modularity.py` | CI Check | Enforces anti-god-file line budgets, include fan-out caps, and bidirectional `MODULE_MAP.md` sync |
+| `ci/checks/duplication.py` | CI Check | Enforces DRY by detecting duplicated production C++ blocks (`>= 8` normalized lines) |
+| `ci/jobs/static.sh` | CI Job | Runs `layers.py`, `modularity.py`, `duplication.py`, `shellcheck`, `clang-format`, `cppcheck`, `clang-tidy` |
 | `ci/jobs/build-test.sh` | CI Job | Runs full `colcon build` (`-Werror`) and `colcon test` across all packages |
 | `ci/jobs/asan.sh` | CI Job | Builds and tests `dauernav_core` with Clang + `ASan` + `UBSan` + `LSan` |
 | `docker/Dockerfile` | Environment | Multi-stage image definition (`ci` lean target + `dev` Gazebo/Nav2 target) |
 | `docker/dev.sh` | Environment | Interactive development container launcher with `/dev/dri` and X11 passthrough |
 | `tools/install-hooks.sh` | Tooling | Configures `core.hookspath=tools/hooks` in a local Git clone |
-| `tools/hooks/pre-commit` | Tooling | Fast commit gate: `layers.py`, `modularity.py`, and `clang-format` on staged C++ files |
+| `tools/hooks/pre-commit` | Tooling | Fast commit gate: `layers.py`, `modularity.py`, `duplication.py`, and staged `clang-format` |
 | `tools/hooks/pre-push` | Tooling | Pre-push gate executing `./ci/run-local.sh pr` |
 | `.clang-format` | Config | Repository-wide LLVM-based C++20 formatting rules |
-| `.clang-tidy` | Config | Strict static analysis rules (`WarningsAsErrors: '*'`) and naming conventions |
+| `.clang-tidy` | Config | Strict static analysis (`WarningsAsErrors: '*'`), naming, cognitive complexity, and function-size limits |
 | `.editorconfig` | Config | Cross-editor indentation, charset, and newline settings |
-| `.gitignore` | Config | Excludes build artifacts, caches, rosbags/MCAP recordings, and local IDE configs |
+| `.gitignore` | Config | Excludes build artifacts, caches, rosbags/MCAP recordings, and local IDE scratch state |
 
-### 5.4 Documentation & Architecture Decision Records
+### 5.4 Governance, Documentation & Architecture Decision Records
 
 | File | Class | Responsibility |
 |---|---|---|
+| `AGENTS.md` | Governance | Canonical, agent-agnostic engineering and modularity contract (single source of truth) |
+| `CLAUDE.md` | Governance | Thin DRY pointer directing Claude Code to `AGENTS.md` |
+| `CONTRIBUTING.md` | Governance | Contributor setup, hook installation, and verification guide |
 | `README.md` | Docs | Project overview, current status, quick-start commands, and documentation index |
 | `docs/ARCHITECTURE.md` | Docs | System architecture, layer rules, SOLID/modularity standards, frames, and CAN boundary |
 | `docs/MODULE_MAP.md` | Docs | This file — complete repository file inventory and dependency/flow graphs |

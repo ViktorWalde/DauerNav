@@ -28,14 +28,17 @@ across the real vehicle bus boundary (**SocketCAN / SAE J1939**).
 - ROS 2 package `dauernav_vehicle` with a single-responsibility `odometry_converter` adapter and
   a `KinematicsNode` (`rclcpp_lifecycle`) orchestrator using dependency injection.
 - Reproducible local and GitHub Actions CI (`ci/run-local.sh` + `.github/workflows/ci.yml`) with
-  static gates (layer boundaries `layers.py`, anti-god-file & map coverage `modularity.py`,
-  `shellcheck`, `clang-format`, `cppcheck`, `clang-tidy` with `WarningsAsErrors`), full `colcon`
-  build/test, and strict sanitizers (`ASan` + `UBSan`).
+  intrinsic static gates (layer boundaries & DAG `layers.py`, anti-god-file / fan-out /
+  bidirectional map sync `modularity.py`, DRY duplication `duplication.py`, `shellcheck`,
+  `clang-format`, `cppcheck`, `clang-tidy` with `WarningsAsErrors` + complexity/size limits), full
+  `colcon` build/test, and strict sanitizers (`ASan` + `UBSan`).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
+| [AGENTS.md](AGENTS.md) | Intrinsic, agent-agnostic engineering contract (single source of truth for humans and AI agents) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributor setup, hook installation, and verification workflow |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System layers, software engineering standards (SOLID/OCP/DRY), frames, invariants, and CAN boundary |
 | [docs/MODULE_MAP.md](docs/MODULE_MAP.md) | Complete repository file catalog, responsibility budgets, and Mermaid dependency/flow graphs |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Incremental milestones M0..M5 with measurable acceptance criteria |
@@ -75,9 +78,11 @@ colcon test-result --verbose
 
 ```text
 .
-├── .github/workflows/ci.yml    Remote GitHub Actions CI (reuses ci/run-local.sh)
-├── ci/                         Local and remote CI entry points and static checks
-│   ├── checks/                 Automated architectural checks (layers.py, modularity.py)
+├── AGENTS.md                   Canonical cross-agent engineering contract (plus CLAUDE.md pointer)
+├── CONTRIBUTING.md             Contributor workflow and local verification guide
+├── .github/                    GitHub Actions CI, Copilot pointer, and PR checklist template
+├── ci/                         Local and remote CI entry points and automated static checks
+│   ├── checks/                 Automated gates (layers.py, modularity.py, duplication.py)
 │   ├── jobs/                   Individual job scripts (static, build-test, asan)
 │   └── run-local.sh            Docker-based CI orchestrator
 ├── docker/

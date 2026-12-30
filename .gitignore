@@ -15,11 +15,9 @@ __pycache__/
 *.db3
 bags/
 
-# Editor / AI local configuration (kept out of version control)
+# Local IDE / personal agent scratch state (AGENTS.md and CLAUDE.md are tracked in Git)
 .vscode/
 .claude/
-CLAUDE.md
-AGENTS.md
 .idea/
 *.swp
 *~
