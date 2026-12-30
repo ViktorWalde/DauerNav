@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI (static, build-test, asan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI_IMAGE: dauernav-ci:gha
+      CI_SKIP_IMAGE_BUILD: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build CI image
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          target: ci
+          load: true
+          tags: dauernav-ci:gha
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Static checks (layers, shellcheck, clang-format, cppcheck, clang-tidy)
+        run: ./ci/run-local.sh static
+
+      - name: Build and test (colcon)
+        run: ./ci/run-local.sh build-test
+
+      - name: Core sanitizers (ASan + UBSan)
+        run: ./ci/run-local.sh asan

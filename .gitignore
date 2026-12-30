@@ -1,0 +1,26 @@
+# Artefatos de build colcon / CMake / CI local
+build/
+install/
+log/
+compile_commands.json
+
+# Caches locais
+.cache/
+.ccache/
+__pycache__/
+*.pyc
+
+# Bags e gravacoes de telemetria
+*.mcap
+*.db3
+bags/
+
+# Editor / IA (local, fora do git, seguindo a convencao do Dauer-Collect)
+.vscode/
+.claude/
+CLAUDE.md
+AGENTS.md
+.idea/
+*.swp
+*~
+.DS_Store

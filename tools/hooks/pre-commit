@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Confere formatacao dos arquivos C++ do commit e a regra de camadas.
+# Rapido de proposito (< 2 s): o veredito completo e da CI em container.
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+python3 "${repo_root}/ci/checks/layers.py"
+
+mapfile -t files < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cpp' '*.hpp')
+[[ ${#files[@]} -gt 0 ]] || exit 0
+
+command -v clang-format >/dev/null 2>&1 || {
+  echo "pre-commit: clang-format ausente; pulando (a CI confere)" >&2
+  exit 0
+}
+
+if ! clang-format --dry-run --Werror "${files[@]}"; then
+  echo "pre-commit: formatacao divergente; rode clang-format -i nos arquivos alterados" >&2
+  exit 1
+fi
