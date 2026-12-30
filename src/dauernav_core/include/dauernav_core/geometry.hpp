@@ -13,7 +13,7 @@ struct Twist2D {
   double angular_z_rad_per_s{0.0};
 };
 
-// Normaliza um angulo em radianos para o intervalo (-pi, pi].
+// Normalizes an angle in radians to the half-open interval (-pi, pi].
 [[nodiscard]] double normalize_angle(double radians) noexcept;
 
 } // namespace dauernav_core

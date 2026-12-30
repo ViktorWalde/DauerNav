@@ -1,37 +1,37 @@
-# Arquitetura do DauerNav
+# DauerNav Architecture
 
-## 1. Visao Geral
+## 1. System Overview
 
-O **DauerNav** implementa uma pilha completa de navegacao autonoma para um veiculo com direcao
-**Ackermann** em ambiente simulado (Gazebo Harmonic), estruturada como produto irmao independente
-do **DauerCollect**.
+**DauerNav** implements an autonomous navigation stack for an **Ackermann-steered** vehicle in a
+simulated environment (Gazebo Harmonic), structured as an independent sibling product to
+**DauerCollect**.
 
-Principio central: **o nucleo matematico e de controle nao conhece ROS 2 nem Gazebo**. O ROS 2
-entra como camada de adaptacao (nos, topicos, TF2, lifecycle, plugins do Nav2) e o `DauerCollect`
-entra como processo externo separado, conectado apenas pela fronteira de barramento veicular
-(`SocketCAN / vcan0` em J1939).
+Core design principle: **the mathematical and control core has zero knowledge of ROS 2 or
+Gazebo**. ROS 2 serves strictly as the adaptation layer (nodes, topics, TF2, lifecycle, Nav2
+plugins), while `DauerCollect` runs as a separate external process connected exclusively over the
+vehicle bus boundary (`SocketCAN / vcan0` using SAE J1939).
 
 ```mermaid
 flowchart LR
-    subgraph Sim["Simulacao (Gazebo Harmonic)"]
-      Veh["Modelo Ackermann (URDF/Xacro + ros2_control)"]
-      Sens["Sensores com ruido: LiDAR 2D, IMU, Odometria/GPS"]
+    subgraph Sim["Simulation (Gazebo Harmonic)"]
+      Veh["Ackermann Model (URDF/Xacro + ros2_control)"]
+      Sens["Noisy Sensors: 2D LiDAR, IMU, Wheel Odometry / GPS"]
     end
 
-    subgraph ROS["Pilha de Autonomia (ROS 2 Jazzy)"]
-      Core["dauernav_core (C++20 puro, sem ROS)"]
+    subgraph ROS["Autonomy Stack (ROS 2 Jazzy)"]
+      Core["dauernav_core (Pure C++20, Zero ROS)"]
       Vehicle["dauernav_vehicle (Lifecycle / Interface)"]
-      EKF["Estimação de Estado (robot_localization + comparativo EKF)"]
-      SLAM["Mapeamento / Localizacao (slam_toolbox / AMCL)"]
-      Nav2["Nav2 (Smac Hybrid-A* + Controlador + BehaviorTree.CPP)"]
+      EKF["State Estimation (robot_localization + Custom EKF)"]
+      SLAM["Mapping / Localization (slam_toolbox / AMCL)"]
+      Nav2["Nav2 (Smac Hybrid-A* + Controller + BehaviorTree.CPP)"]
       Bridge["dauernav_can_bridge (ROS 2 -> J1939)"]
     end
 
-    subgraph Edge["Produto Irmao (Processo Separado)"]
+    subgraph Edge["Sibling Product (Separate Process)"]
       Collect["DauerCollect (vcan0 -> Journal -> MQTT)"]
     end
 
-    subgraph Obs["Observabilidade"]
+    subgraph Obs["Observability"]
       Fox["Foxglove Studio / RViz2 / PlotJuggler"]
     end
 
@@ -49,42 +49,71 @@ flowchart LR
     ROS -. "MCAP / Foxglove Bridge" .-> Fox
 ```
 
-## 2. Regra de Camadas (Verificada na CI)
+## 2. Architectural Layers (CI-Enforced)
 
-A separacao de camadas nao e apenas convencao documental: e verificada automaticamente por
-`ci/checks/layers.py` em toda execucao da CI.
+Layer separation is not merely a documentation guideline; it is automatically enforced by
+`ci/checks/layers.py` on every commit and CI run.
 
-| Camada | Pacote(s) | Pode depender de | Proibido depender de |
+| Layer | Package(s) | Allowed Dependencies | Forbidden Dependencies |
 |---|---|---|---|
-| **Nucleo puro** | `dauernav_core` | Apenas C++20 stdlib (e, futuramente, Eigen) | `rclcpp`, `nav2_*`, `tf2`, `gz`, `sensor_msgs`, Linux/sockets |
-| **Adaptadores ROS 2** | `dauernav_vehicle`, futuros `dauernav_control`, `dauernav_estimation` | `dauernav_core`, ROS 2 (`rclcpp`, `nav2_*`, `tf2`) | Internos do `DauerCollect`, codigo de simulacao grafica |
-| **Descricao / Bringup** | Futuros `dauernav_description`, `dauernav_bringup` | URDF/Xacro, YAML, launch, mundos Gazebo | Logica de controle ou estimacao embarcada em launch |
-| **Ponte Veicular** | Futuro `dauernav_can_bridge` | `dauernav_core`, ROS 2, SocketCAN (`linux/can.h`) | Headers ou classes internas do `DauerCollect` |
+| **Pure Domain Core** | `dauernav_core` | C++20 standard library only (and Eigen in future milestones) | `rclcpp`, `nav2_*`, `tf2`, `gz`, `sensor_msgs`, Linux sockets/CAN |
+| **ROS 2 Adapters** | `dauernav_vehicle`, future `dauernav_control`, `dauernav_estimation` | `dauernav_core`, ROS 2 (`rclcpp`, `nav2_*`, `tf2`) | `DauerCollect` internals, simulator GUI code |
+| **Description / Bringup** | Future `dauernav_description`, `dauernav_bringup` | URDF/Xacro, YAML, launch files, Gazebo worlds | Control or state-estimation logic embedded in launch files |
+| **Vehicle Bus Bridge** | Future `dauernav_can_bridge` | `dauernav_core`, ROS 2, SocketCAN (`linux/can.h`) | `DauerCollect` internal headers or classes |
 
-## 3. Invariantes Arquiteturais
+## 3. Software Engineering & Modularity Architecture
 
-1. **Unidades SI e convencao REP-103 / REP-105 em todo lugar:** metros, segundos, radianos,
-   frame do robo `base_link` (X frente, Y esquerda, Z cima), arvore de frames
-   `map -> odom -> base_link`.
-2. **Sem dependencia de relogio de parede na matematica:** todo passo de integracao ou filtragem
-   recebe `dt` explicito (ou timestamp deterministico). Testes unitarios nao usam `std::chrono::system_clock::now()`.
-3. **Limites fisicos explicitos no dominio:** distancia entre eixos (`wheelbase`), angulo maximo de
-   estercamento (`max_steering_angle`), velocidade maxima e taxa de estercamento sao validados na
-   construcao dos parametros — nunca assumidos silenciosamente.
-4. **Build rigoroso por padrao:** `-Wall -Wextra -Wpedantic -Werror`, `clang-format`, `clang-tidy`
-   com `WarningsAsErrors: '*'`, e sanitizers (`ASan` + `UBSan` com `-fno-sanitize-recover=all`) no
-   nucleo.
-5. **Observabilidade de primeira classe:** cada marco a partir do M1 deve expor metricas
-   comparaveis (erro RMS contra *ground truth*, tempo de ciclo, taxa de sucesso em cenarios de
-   falha) e ser inspecionavel via Foxglove/PlotJuggler.
+To prevent god files, tight coupling, and duplicated logic as the codebase grows from M0 to M5,
+DauerNav enforces explicit software engineering standards (formalized in `ADR-0004` and cataloged
+file-by-file in [docs/MODULE_MAP.md](MODULE_MAP.md)):
 
-## 4. Arvore de Frames Padrao (REP-105)
+1. **Single Responsibility for Critical Files:**
+   Every safety-critical or mathematical module (validation, kinematics, rate limiting, pose
+   integration, message conversion, future EKF/controllers) owns **exactly one cohesive
+   responsibility**. Files never mix parameter validation, kinematics, integration, and I/O.
+2. **Bounded Orchestration (Maximum Two Responsibilities):**
+   Orchestrator components (`*_node`, future `*_controller` plugins, `*_bridge`, `ci/run-local.sh`)
+   are limited to **at most two coordinating responsibilities** (e.g., ROS 2 lifecycle management
+   plus deterministic pipeline wiring). All math and message serialization are delegated to
+   single-responsibility modules.
+3. **Open/Closed Principle (OCP) & Dependency Inversion (DIP):**
+   Behavioral extension points are modeled as abstract interfaces inside `dauernav_core` (starting
+   with `PoseIntegrator`, implemented by `EulerPoseIntegrator` and `MidpointPoseIntegrator`).
+   Orchestrators such as `KinematicsNode` depend on the abstraction via constructor injection,
+   allowing new algorithms (e.g., RK4, exact arc integration, future controllers/filters) to be
+   added without modifying existing consumers.
+4. **Anti-Duplication (DRY):**
+   Shared numeric invariants (`validation.hpp`), domain structures (`geometry.hpp`,
+   `ackermann_params.hpp`), compiler warning flags (`CMakeLists.txt`), and CI execution paths
+   (`ci/run-local.sh`) have a single authoritative definition.
+5. **Automated Anti-God-File & Map Coverage Gate (`ci/checks/modularity.py`):**
+   CI enforces hard file-size budgets per architectural role and verifies that every C++ source and
+   header file under `src/` is explicitly registered in [docs/MODULE_MAP.md](MODULE_MAP.md).
+
+## 4. Architectural Invariants
+
+1. **SI units and REP-103 / REP-105 conventions everywhere:** meters, seconds, radians, robot
+   frame `base_link` (X forward, Y left, Z up), transform tree `map -> odom -> base_link`.
+2. **Zero wall-clock dependency in mathematical logic:** every integration or filtering step takes
+   an explicit `dt_s` (or deterministic timestamp). Unit tests never call
+   `std::chrono::system_clock::now()`.
+3. **Explicit physical limits in the domain:** `wheelbase_m`, `track_width_m`,
+   `max_steering_angle_rad`, `max_linear_speed_mps`, and `max_steering_rate_rad_per_s` are
+   validated at construction time — never silently assumed.
+4. **Strict build and analysis by default:** `-Wall -Wextra -Wpedantic -Werror`, `clang-format`,
+   `clang-tidy` with `WarningsAsErrors: '*'`, `cppcheck`, `shellcheck`, and sanitizers
+   (`ASan` + `UBSan` with `-fno-sanitize-recover=all`) on the pure core.
+5. **First-class observability:** every milestone from M1 onward exposes comparable quantitative
+   metrics (RMS error against ground truth, cycle latency, fault-scenario success rate) inspectable
+   via Foxglove and PlotJuggler.
+
+## 5. Standard Coordinate Frame Tree (REP-105)
 
 ```text
-map                  (corrigido por SLAM / AMCL — pode dar saltos discretos)
- └── odom            (estimativa continua do EKF — sem saltos, deriva lenta)
-      └── base_footprint (projecao no solo, z = 0)
-           └── base_link (centro do eixo traseiro — origem do modelo Ackermann)
+map                  (corrected by SLAM / AMCL — may exhibit discrete jumps)
+ └── odom            (continuous EKF estimate — smooth, slow drift)
+      └── base_footprint (ground projection, z = 0)
+           └── base_link (rear-axle center — Ackermann kinematic origin)
                 ├── imu_link
                 ├── lidar_link
                 ├── front_left_steer_link  -> front_left_wheel_link
@@ -93,8 +122,7 @@ map                  (corrigido por SLAM / AMCL — pode dar saltos discretos)
                 └── rear_right_wheel_link
 ```
 
-Adotar o **centro do eixo traseiro** como `base_link` simplifica diretamente as equacoes do modelo
-de bicicleta Ackermann:
+Placing `base_link` at the **rear-axle center** yields the canonical Ackermann bicycle equations:
 
 $$
 \dot{x} = v \cos(\theta), \quad
@@ -102,14 +130,14 @@ $$
 \dot{\theta} = \frac{v}{L} \tan(\delta)
 $$
 
-onde $L$ e a distancia entre eixos (`wheelbase`), $v$ e a velocidade longitudinal do eixo traseiro
-e $\delta$ e o angulo equivalente de estercamento das rodas dianteiras.
+where $L$ is the wheelbase (`wheelbase_m`), $v$ is the rear-axle longitudinal velocity, and
+$\delta$ is the equivalent front-wheel steering angle.
 
-## 5. Fronteira com o DauerCollect
+## 6. Boundary with DauerCollect
 
-- O `DauerNav` nunca inclui headers nem compila codigo do `DauerCollect`.
-- Na fase M5, a integracao acontece exclusivamente via interface `vcan0` do kernel Linux usando
-  quadros **CAN 29-bit / SAE J1939** (ex.: velocidade da maquina, RPM equivalente, angulo de
-  direcao, estado de autonomia/falha).
-- Isso permite testar em paralelo: queda de broker MQTT e `SIGKILL` no `DauerCollect` enquanto o
-  veiculo continua navegando autonomamente no `DauerNav`.
+- `DauerNav` never includes headers or compiles source code from `DauerCollect`.
+- In M5, integration occurs exclusively across the Linux kernel `vcan0` interface using
+  **29-bit CAN / SAE J1939** frames (vehicle speed, equivalent RPM, steering angle, autonomy/fault
+  state).
+- This guarantees fault isolation: MQTT broker outages or `SIGKILL` on `DauerCollect` never disrupt
+  autonomous vehicle navigation in `DauerNav`.

@@ -10,8 +10,16 @@ find_package(rclcpp_lifecycle REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 
+set(DAUERNAV_VEHICLE_WARNINGS
+  -Wall
+  -Wextra
+  -Wpedantic
+  -Werror
+)
+
 add_library(dauernav_vehicle_lib
   src/kinematics_node.cpp
+  src/odometry_converter.cpp
 )
 
 target_compile_features(dauernav_vehicle_lib PUBLIC cxx_std_20)
@@ -40,12 +48,7 @@ ament_target_dependencies(dauernav_vehicle_lib PUBLIC
   tf2_geometry_msgs
 )
 
-target_compile_options(dauernav_vehicle_lib PRIVATE
-  -Wall
-  -Wextra
-  -Wpedantic
-  -Werror
-)
+target_compile_options(dauernav_vehicle_lib PRIVATE ${DAUERNAV_VEHICLE_WARNINGS})
 
 add_executable(kinematics_node
   src/main.cpp
@@ -55,12 +58,7 @@ target_link_libraries(kinematics_node PRIVATE
   dauernav_vehicle_lib
 )
 
-target_compile_options(kinematics_node PRIVATE
-  -Wall
-  -Wextra
-  -Wpedantic
-  -Werror
-)
+target_compile_options(kinematics_node PRIVATE ${DAUERNAV_VEHICLE_WARNINGS})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
@@ -68,6 +66,7 @@ if(BUILD_TESTING)
 
   ament_add_gtest(kinematics_node_tests
     test/kinematics_node_tests.cpp
+    test/odometry_converter_tests.cpp
   )
   if(TARGET kinematics_node_tests)
     target_link_libraries(kinematics_node_tests
@@ -76,12 +75,7 @@ if(BUILD_TESTING)
     ament_target_dependencies(kinematics_node_tests
       lifecycle_msgs
     )
-    target_compile_options(kinematics_node_tests PRIVATE
-      -Wall
-      -Wextra
-      -Wpedantic
-      -Werror
-    )
+    target_compile_options(kinematics_node_tests PRIVATE ${DAUERNAV_VEHICLE_WARNINGS})
   endif()
 endif()
 

@@ -1,60 +1,67 @@
 # DauerNav
 
-Pilha de navegacao autonoma para veiculo movel com cinematica **Ackermann** (maquina agricola /
-veiculo off-road leve) em **ROS 2 Jazzy + Gazebo Harmonic + Nav2 + C++20**, projetada para rodar
-100% em CPU + RAM (sem dependencia de GPU NVIDIA) e integrar com o **DauerCollect** pela fronteira
-real de barramento veicular (**SocketCAN / J1939**).
+Autonomous navigation stack for an **Ackermann-steered** mobile vehicle (agricultural machinery /
+light off-road platform) built on **ROS 2 Jazzy + Gazebo Harmonic + Nav2 + C++20**, designed to
+run 100% on CPU + RAM (no NVIDIA GPU dependency) and integrate with **DauerCollect** strictly
+across the real vehicle bus boundary (**SocketCAN / SAE J1939**).
 
-## Filosofia: Regra 80 / 20
+## Philosophy: The 80 / 20 Rule
 
-- **80% stack padrao de mercado:** ROS 2 Jazzy, Gazebo Harmonic, `ros2_control`,
-  `robot_localization` (EKF), `slam_toolbox`, `Nav2`, `BehaviorTree.CPP`, Foxglove / PlotJuggler e
-  Docker reproduzivel.
-- **20% engenharia profunda em C++:** nucleo matematico puro sem dependencia de ROS (`dauernav_core`),
-  instrumentacao de falhas/ruido para estudo de cada etapa, plugins C++ proprios dentro do Nav2
-  (controlador/recuperacao) e ponte ROS 2 -> SocketCAN (J1939) para o `DauerCollect`.
+- **80% industry-standard stack:** ROS 2 Jazzy, Gazebo Harmonic, `ros2_control`,
+  `robot_localization` (EKF), `slam_toolbox`, `Nav2`, `BehaviorTree.CPP`, Foxglove / PlotJuggler,
+  and reproducible multi-stage Docker builds.
+- **20% deep C++ engineering:** pure mathematical and kinematic domain core with zero ROS
+  dependencies (`dauernav_core`), sensor noise/fault injection for systematic evaluation, custom
+  C++ Nav2 plugins (controller / recovery), and a ROS 2 -> SocketCAN (J1939) bridge to
+  `DauerCollect`.
 
-## Estado Atual
+## Current Status
 
-**M0 (Fundacao e CI Local):**
-- Arquitetura, ADRs e roteiro M0..M5 documentados em [`docs/`](docs/).
-- Imagem Docker multi-estagio (`ci` enxuto + `dev` com Gazebo Harmonic, Nav2, SLAM, EKF, Foxglove e
-  suporte a GPU AMD via `/dev/dri`).
-- Pacote C++20 puro `dauernav_core` (cinematica de bicicleta Ackermann, `SE(2)`, integrador de
-  odometria deterministico e limites fisicos) sem nenhuma dependencia de ROS 2.
-- Pacote ROS 2 `dauernav_vehicle` (Lifecycle Node em `rclcpp_lifecycle` acoplado ao `dauernav_core`).
-- CI local reproduzivel (`ci/run-local.sh`) com portoes estaticos (`clang-format`, `clang-tidy` com
-  `WarningsAsErrors`, regra de camadas `layers.py`, `shellcheck`), build/testes `colcon` e
-  sanitizers (`ASan` + `UBSan`).
+**M0 (Foundation, Modular Architecture, and Local/Remote CI):**
+- Architecture, software modularity standards, ADRs (`ADR-0001`..`ADR-0004`), complete module
+  catalog with dependency graphs, and roadmap (`M0..M5`) documented under [`docs/`](docs/).
+- Multi-stage Docker image (`ci` lean target + `dev` interactive target with Gazebo Harmonic,
+  Nav2, SLAM, EKF, Foxglove, and AMD GPU acceleration via `/dev/dri`).
+- Pure C++20 package `dauernav_core` decomposed into single-responsibility modules (SE(2) geometry,
+  domain validation, Ackermann physical parameters, bicycle kinematics, steering rate limiter, and
+  Open/Closed `PoseIntegrator` interface with Euler and RK2 midpoint implementations).
+- ROS 2 package `dauernav_vehicle` with a single-responsibility `odometry_converter` adapter and
+  a `KinematicsNode` (`rclcpp_lifecycle`) orchestrator using dependency injection.
+- Reproducible local and GitHub Actions CI (`ci/run-local.sh` + `.github/workflows/ci.yml`) with
+  static gates (layer boundaries `layers.py`, anti-god-file & map coverage `modularity.py`,
+  `shellcheck`, `clang-format`, `cppcheck`, `clang-tidy` with `WarningsAsErrors`), full `colcon`
+  build/test, and strict sanitizers (`ASan` + `UBSan`).
 
-## Documentacao
+## Documentation
 
-| Documento | Conteudo |
+| Document | Contents |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Camadas, fluxo de dados, fronteira com `DauerCollect`, invariantes e observabilidade |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Roteiro incremental M0..M5 com criterios de pronto mensuraveis |
-| [docs/adr/ADR-0001-repositorio-e-fronteira-can.md](docs/adr/ADR-0001-repositorio-e-fronteira-can.md) | Separacao de repositorio e integracao por `vcan0` (J1939) |
-| [docs/adr/ADR-0002-cinematica-ackermann-e-nucleo-puro.md](docs/adr/ADR-0002-cinematica-ackermann-e-nucleo-puro.md) | Modelo Ackermann e isolamento do nucleo `dauernav_core` |
-| [docs/adr/ADR-0003-stack-ros2-jazzy-gazebo-harmonic-docker.md](docs/adr/ADR-0003-stack-ros2-jazzy-gazebo-harmonic-docker.md) | Escolha de ROS 2 Jazzy, Gazebo Harmonic, C++20 e Docker multi-estagio |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System layers, software engineering standards (SOLID/OCP/DRY), frames, invariants, and CAN boundary |
+| [docs/MODULE_MAP.md](docs/MODULE_MAP.md) | Complete repository file catalog, responsibility budgets, and Mermaid dependency/flow graphs |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Incremental milestones M0..M5 with measurable acceptance criteria |
+| [docs/adr/ADR-0001-separate-repo-and-can-boundary.md](docs/adr/ADR-0001-separate-repo-and-can-boundary.md) | Independent repository and `vcan0` (J1939) integration boundary |
+| [docs/adr/ADR-0002-ackermann-kinematics-and-pure-core.md](docs/adr/ADR-0002-ackermann-kinematics-and-pure-core.md) | Ackermann vehicle model and isolation of `dauernav_core` |
+| [docs/adr/ADR-0003-ros2-jazzy-gazebo-harmonic-docker-stack.md](docs/adr/ADR-0003-ros2-jazzy-gazebo-harmonic-docker-stack.md) | Selection of ROS 2 Jazzy, Gazebo Harmonic, C++20, and multi-stage Docker |
+| [docs/adr/ADR-0004-software-modularity-solid-and-responsibility-policy.md](docs/adr/ADR-0004-software-modularity-solid-and-responsibility-policy.md) | Software engineering policy: SOLID/OCP, anti-god-file budgets, DRY, and automated CI enforcement |
 
-## Uso Rapido
+## Quick Start
 
-### Rodar a CI local (mesma imagem do GitHub Actions)
+### Run Local CI (identical image to GitHub Actions)
 
 ```bash
 ./ci/run-local.sh quick         # static + build-test
 ./ci/run-local.sh pr            # static + build-test + asan
-./ci/run-local.sh static        # apenas formatacao, clang-tidy, camadas e shellcheck
-./ci/run-local.sh asan          # testes do nucleo sob AddressSanitizer + UBSan
+./ci/run-local.sh static        # layers, modularity, shellcheck, clang-format, cppcheck, clang-tidy
+./ci/run-local.sh asan          # pure core tests under AddressSanitizer + UBSan
 ```
 
-### Entrar no ambiente de desenvolvimento interativo (Gazebo / RViz2 / Foxglove)
+### Launch Interactive Development Environment (Gazebo / RViz2 / Foxglove)
 
 ```bash
-./docker/dev.sh                 # constroi target `dev` se necessario e abre shell interativo
+./docker/dev.sh                 # builds target `dev` on demand and opens an interactive shell
 ```
 
-Dentro do container `dev`:
+Inside the `dev` container:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -64,22 +71,27 @@ colcon test --event-handlers console_cohesion+
 colcon test-result --verbose
 ```
 
-## Estrutura do Repositorio
+## Repository Layout
 
 ```text
 .
-├── ci/                         CI local (mesmo ponto de entrada do GitHub Actions)
-│   ├── checks/layers.py        Regra de camadas (dauernav_core livre de ROS/Gazebo)
-│   ├── jobs/                   Scripts individuais dos jobs (static, build-test, asan)
-│   └── run-local.sh            Orquestrador local em Docker
+├── .github/workflows/ci.yml    Remote GitHub Actions CI (reuses ci/run-local.sh)
+├── ci/                         Local and remote CI entry points and static checks
+│   ├── checks/                 Automated architectural checks (layers.py, modularity.py)
+│   ├── jobs/                   Individual job scripts (static, build-test, asan)
+│   └── run-local.sh            Docker-based CI orchestrator
 ├── docker/
-│   ├── Dockerfile              Multi-estagio: target `ci` (enxuto) e target `dev` (completo)
-│   └── dev.sh                  Launcher de desenvolvimento com suporte a GUI e /dev/dri
+│   ├── Dockerfile              Multi-stage: `ci` (lean) and `dev` (full simulation stack)
+│   └── dev.sh                  Interactive dev launcher with GUI and /dev/dri passthrough
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── MODULE_MAP.md
 │   ├── ROADMAP.md
 │   └── adr/
-└── src/
-    ├── dauernav_core/          Biblioteca C++20 pura (sem ROS 2): cinematica Ackermann + SE(2)
-    └── dauernav_vehicle/       Pacote ROS 2 (ament_cmake): no lifecycle conectado ao core
+├── src/
+│   ├── dauernav_core/          Pure C++20 library (zero ROS 2): Ackermann kinematics + SE(2)
+│   └── dauernav_vehicle/       ROS 2 package (ament_cmake): lifecycle adapter over dauernav_core
+└── tools/
+    ├── hooks/                  Versioned Git pre-commit and pre-push hooks
+    └── install-hooks.sh        Hook installer for local clones
 ```

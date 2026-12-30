@@ -3,7 +3,7 @@
 <package format="3">
   <name>dauernav_core</name>
   <version>0.1.0</version>
-  <description>Nucleo matematico C++20 puro do DauerNav (sem dependencias de ROS 2).</description>
+  <description>Pure C++20 mathematical and kinematic core for DauerNav (zero ROS 2 dependencies).</description>
   <maintainer email="205435364+ViktorWalde@users.noreply.github.com">ViktorWalde</maintainer>
   <license>UNLICENSED</license>
 

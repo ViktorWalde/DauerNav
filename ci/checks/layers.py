@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Verifica as regras arquiteturais de camadas do DauerNav.
+"""Enforces DauerNav architectural layer boundaries.
 
-Regras verificadas:
-1. `src/dauernav_core/` e nucleo C++20 puro: nao pode incluir headers de ROS 2,
-   Gazebo, Nav2, TF2 ou sockets/CAN do Linux.
-2. Nenhum pacote do DauerNav pode incluir headers internos do `dauercollect`.
+Rules enforced:
+1. `src/dauernav_core/` is a pure C++20 domain core: it must never include
+   ROS 2, Gazebo, Nav2, TF2, or Linux socket/CAN headers.
+2. No DauerNav package may include internal headers from `dauercollect/`.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def main() -> int:
     repo_root = pathlib.Path(__file__).resolve().parents[2]
     src_root = repo_root / "src"
     if not src_root.is_dir():
-        print(f"Diretorio nao encontrado: {src_root}", file=sys.stderr)
+        print(f"Directory not found: {src_root}", file=sys.stderr)
         return 1
 
     violations: list[str] = []
@@ -66,23 +66,23 @@ def main() -> int:
             for prefix in FORBIDDEN_EVERYWHERE:
                 if header.startswith(prefix):
                     violations.append(
-                        f"{rel}:{line_no}: fronteira violada (include proibido '{header}')"
+                        f"{rel}:{line_no}: boundary violation (forbidden include '{header}')"
                     )
 
             if in_core:
                 for prefix in FORBIDDEN_IN_CORE:
                     if header.startswith(prefix):
                         violations.append(
-                            f"{rel}:{line_no}: dauernav_core nao pode incluir '{header}'"
+                            f"{rel}:{line_no}: dauernav_core must not include '{header}'"
                         )
 
     if violations:
-        print("Violacoes da regra de camadas:", file=sys.stderr)
+        print("Layer boundary violations detected:", file=sys.stderr)
         for item in violations:
             print(f"  - {item}", file=sys.stderr)
         return 1
 
-    print("Regra de camadas: OK")
+    print("Layer boundaries: OK")
     return 0
 
 

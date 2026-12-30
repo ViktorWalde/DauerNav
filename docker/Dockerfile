@@ -1,7 +1,7 @@
-# Imagem multi-estagio do DauerNav:
-# - target `ci`:  enxuto, usado pela CI local (ci/run-local.sh) e pelo GitHub Actions.
-# - target `dev`: herda `ci` e adiciona Gazebo Harmonic, Nav2, SLAM, EKF, RViz2, Foxglove e
-#                 drivers Mesa/Vulkan para aceleracao na AMD Radeon 680M via /dev/dri.
+# Multi-stage Docker image for DauerNav:
+# - target `ci`:  lean image used by local CI (ci/run-local.sh) and GitHub Actions.
+# - target `dev`: extends `ci` with Gazebo Harmonic, Nav2, SLAM, EKF, RViz2, Foxglove,
+#                 and Mesa/Vulkan drivers for AMD Radeon 680M acceleration via /dev/dri.
 
 FROM ros:jazzy-ros-base AS ci
 
@@ -39,7 +39,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /workspace
 
 # -----------------------------------------------------------------------------
-# Estagio interativo de desenvolvimento (Gazebo Harmonic + Nav2 + Observabilidade)
+# Interactive development stage (Gazebo Harmonic + Nav2 + Observability)
 # -----------------------------------------------------------------------------
 FROM ci AS dev
 
@@ -67,7 +67,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-xacro \
     && rm -rf /var/lib/apt/lists/*
 
-# Carrega ROS 2 automaticamente em shells interativos do ambiente dev.
+# Source ROS 2 automatically in interactive shells inside the dev container.
 RUN printf '%s\n' \
     'source /opt/ros/jazzy/setup.bash' \
     'if [ -f /workspace/install/setup.bash ]; then source /workspace/install/setup.bash; fi' \

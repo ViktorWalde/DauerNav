@@ -5,11 +5,25 @@ include(CTest)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
-option(DAUERNAV_ENABLE_SANITIZERS "Compila com AddressSanitizer e UndefinedBehaviorSanitizer" OFF)
+option(DAUERNAV_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+
+set(DAUERNAV_CORE_WARNINGS
+  -Wall
+  -Wextra
+  -Wpedantic
+  -Werror
+  -Wconversion
+  -Wsign-conversion
+  -Wshadow
+)
 
 add_library(dauernav_core
-  src/ackermann.cpp
+  src/ackermann_kinematics.cpp
+  src/ackermann_params.cpp
   src/geometry.cpp
+  src/pose_integrator.cpp
+  src/steering_rate_limiter.cpp
+  src/validation.cpp
 )
 add_library(dauernav_core::dauernav_core ALIAS dauernav_core)
 
@@ -26,15 +40,7 @@ target_include_directories(dauernav_core
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-target_compile_options(dauernav_core PRIVATE
-  -Wall
-  -Wextra
-  -Wpedantic
-  -Werror
-  -Wconversion
-  -Wsign-conversion
-  -Wshadow
-)
+target_compile_options(dauernav_core PRIVATE ${DAUERNAV_CORE_WARNINGS})
 
 if(DAUERNAV_ENABLE_SANITIZERS)
   target_compile_options(dauernav_core PUBLIC
@@ -52,21 +58,16 @@ if(BUILD_TESTING)
   find_package(GTest REQUIRED)
 
   add_executable(dauernav_core_tests
-    test/ackermann_tests.cpp
+    test/ackermann_kinematics_tests.cpp
+    test/geometry_tests.cpp
+    test/pose_integrator_tests.cpp
+    test/steering_rate_limiter_tests.cpp
   )
   target_link_libraries(dauernav_core_tests PRIVATE
     dauernav_core::dauernav_core
     GTest::gtest_main
   )
-  target_compile_options(dauernav_core_tests PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-    -Werror
-    -Wconversion
-    -Wsign-conversion
-    -Wshadow
-  )
+  target_compile_options(dauernav_core_tests PRIVATE ${DAUERNAV_CORE_WARNINGS})
   add_test(NAME dauernav_core_tests COMMAND dauernav_core_tests)
 endif()
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compilacao completa com colcon (-Werror) e execucao de todas as suites de teste.
+# Full colcon build (-Werror) and execution of all unit/integration test suites.
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ colcon test \
   --event-handlers console_cohesion+ \
   --return-code-on-test-failure
 
-printf '==> [build-test] resumo dos testes\n'
+printf '==> [build-test] test summary\n'
 colcon test-result --test-result-base build-ci --verbose
 
 printf '==> [build-test] OK\n'

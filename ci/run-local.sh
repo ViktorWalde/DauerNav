@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# Roda os jobs da CI do DauerNav dentro da imagem Docker fixada (docker/Dockerfile, target `ci`).
-# Mesmo ponto de entrada no host local e no GitHub Actions.
+# Runs DauerNav CI jobs inside the pinned Docker image (docker/Dockerfile, target `ci`).
+# Serves as the single entry point for both local execution and GitHub Actions.
 #
-# Uso:
+# Usage:
 #   ./ci/run-local.sh quick         # static + build-test
 #   ./ci/run-local.sh pr            # static + build-test + asan
-#   ./ci/run-local.sh static        # job avulso
-#   ./ci/run-local.sh asan          # nucleo sob ASan + UBSan
+#   ./ci/run-local.sh static        # single job
+#   ./ci/run-local.sh asan          # core under ASan + UBSan
 #
-# Variaveis:
-#   CI_IMAGE             sobrescreve o nome da imagem (padrao: dauernav-ci:<hash do Dockerfile>)
-#   CI_SKIP_IMAGE_BUILD  1 = exige que a imagem ja exista sem reconstruir
+# Environment variables:
+#   CI_IMAGE             overrides the image tag (default: dauernav-ci:<Dockerfile hash>)
+#   CI_SKIP_IMAGE_BUILD  1 = require image to exist locally without rebuilding
 
 set -euo pipefail
 
@@ -24,7 +24,7 @@ readonly PR_JOBS=(static build-test asan)
 
 log() { printf '\n== %s ==\n' "$*"; }
 fail() {
-  printf 'FALHOU: %s\n' "$*" >&2
+  printf 'FAILED: %s\n' "$*" >&2
   exit 1
 }
 
@@ -55,11 +55,11 @@ expand_jobs() {
 ensure_image() {
   if [[ "${CI_SKIP_IMAGE_BUILD:-0}" == "1" ]]; then
     docker image inspect "$IMAGE" >/dev/null 2>&1 ||
-      fail "imagem '$IMAGE' nao existe e CI_SKIP_IMAGE_BUILD=1"
+      fail "image '$IMAGE' does not exist and CI_SKIP_IMAGE_BUILD=1"
     return
   fi
   if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    log "construindo ${IMAGE} (target ci)"
+    log "building ${IMAGE} (target ci)"
     docker build --target ci --tag "$IMAGE" "${REPOSITORY_ROOT}/docker"
   fi
 }
@@ -102,7 +102,7 @@ run_job() {
     static) run_in_image static "ci/jobs/static.sh" ;;
     build-test) run_in_image build-test "ci/jobs/build-test.sh" ;;
     asan) run_in_image asan "ci/jobs/asan.sh" ;;
-    *) fail "job desconhecido: ${job} (jobs: ${ALL_JOBS[*]})" ;;
+    *) fail "unknown job: ${job} (available: ${ALL_JOBS[*]})" ;;
   esac
 }
 
@@ -114,12 +114,12 @@ main() {
 
   for job in "${jobs[@]}"; do
     [[ " ${ALL_JOBS[*]} " == *" ${job} "* ]] ||
-      fail "job desconhecido: ${job} (jobs: ${ALL_JOBS[*]})"
+      fail "unknown job: ${job} (available: ${ALL_JOBS[*]})"
   done
 
-  command -v docker >/dev/null 2>&1 || fail "docker nao encontrado no PATH"
+  command -v docker >/dev/null 2>&1 || fail "docker not found in PATH"
   docker info >/dev/null 2>&1 ||
-    fail "docker nao respondeu; verifique se o daemon esta ativo e seu usuario esta no grupo docker"
+    fail "docker daemon did not respond; verify the daemon is running and your user has permission"
 
   ensure_image
 
@@ -129,7 +129,7 @@ main() {
     run_job "$job" || fail "$job"
   done
 
-  log "todos os jobs passaram: ${jobs[*]} ($((SECONDS - started))s)"
+  log "all jobs passed: ${jobs[*]} ($((SECONDS - started))s)"
 }
 
 main "$@"

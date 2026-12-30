@@ -1,7 +1,10 @@
 #pragma once
 
-#include "dauernav_core/ackermann.hpp"
+#include "dauernav_core/ackermann_kinematics.hpp"
+#include "dauernav_core/ackermann_params.hpp"
 #include "dauernav_core/geometry.hpp"
+#include "dauernav_core/pose_integrator.hpp"
+#include "dauernav_core/steering_rate_limiter.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -14,12 +17,13 @@
 
 namespace dauernav_vehicle {
 
-// Adaptador ROS 2 (LifecycleNode) que acopla topicos cmd_vel/odom ao nucleo puro dauernav_core.
+// ROS 2 LifecycleNode orchestrator coupling cmd_vel/odom topics to pure dauernav_core primitives.
 class KinematicsNode : public rclcpp_lifecycle::LifecycleNode {
 public:
   using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn;
 
-  explicit KinematicsNode(const rclcpp::NodeOptions& options = rclcpp::NodeOptions());
+  explicit KinematicsNode(const rclcpp::NodeOptions& options = rclcpp::NodeOptions(),
+                          std::unique_ptr<dauernav_core::PoseIntegrator> integrator = nullptr);
 
   CallbackReturn on_configure(const rclcpp_lifecycle::State& previous_state) override;
   CallbackReturn on_activate(const rclcpp_lifecycle::State& previous_state) override;
@@ -27,8 +31,7 @@ public:
   CallbackReturn on_cleanup(const rclcpp_lifecycle::State& previous_state) override;
   CallbackReturn on_shutdown(const rclcpp_lifecycle::State& previous_state) override;
 
-  // Avanca o estado cinematico de forma deterministica (dt explicito) e publica odometria quando
-  // o no estiver ativo. Permite testes unitarios sem dependencia de relogio de parede.
+  // Deterministically advances kinematic state by dt_s and publishes odometry while active.
   void step(double dt_s, const rclcpp::Time& stamp);
 
   void set_target_twist(dauernav_core::Twist2D twist) noexcept;
@@ -40,9 +43,11 @@ public:
 
 private:
   void on_cmd_vel(const geometry_msgs::msg::Twist& msg);
-  void publish_odometry(const rclcpp::Time& stamp, dauernav_core::Twist2D twist);
+  void reset_runtime_resources() noexcept;
 
-  std::optional<dauernav_core::AckermannModel> model_;
+  std::unique_ptr<dauernav_core::PoseIntegrator> integrator_;
+  std::optional<dauernav_core::AckermannKinematics> kinematics_;
+  std::optional<dauernav_core::SteeringRateLimiter> rate_limiter_;
   dauernav_core::Pose2D pose_{};
   dauernav_core::Twist2D target_twist_{};
   dauernav_core::AckermannCommand current_command_{};

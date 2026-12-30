@@ -3,7 +3,7 @@
 <package format="3">
   <name>dauernav_vehicle</name>
   <version>0.1.0</version>
-  <description>No ROS 2 lifecycle de interface cinematica do veiculo Ackermann (adaptador sobre dauernav_core).</description>
+  <description>ROS 2 lifecycle adapter node for Ackermann vehicle kinematics over dauernav_core.</description>
   <maintainer email="205435364+ViktorWalde@users.noreply.github.com">ViktorWalde</maintainer>
   <license>UNLICENSED</license>
 

@@ -1,16 +1,19 @@
 #include "dauernav_vehicle/kinematics_node.hpp"
 
-#include "tf2/LinearMath/Quaternion.h"
-#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+#include "dauernav_vehicle/odometry_converter.hpp"
 
 #include <chrono>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace dauernav_vehicle {
 
-KinematicsNode::KinematicsNode(const rclcpp::NodeOptions& options)
-    : rclcpp_lifecycle::LifecycleNode("dauernav_kinematics", options) {
+KinematicsNode::KinematicsNode(const rclcpp::NodeOptions& options,
+                               std::unique_ptr<dauernav_core::PoseIntegrator> integrator)
+    : rclcpp_lifecycle::LifecycleNode("dauernav_kinematics", options),
+      integrator_(integrator ? std::move(integrator)
+                             : std::make_unique<dauernav_core::MidpointPoseIntegrator>()) {
   declare_parameter<double>("wheelbase_m", 2.4);
   declare_parameter<double>("track_width_m", 1.6);
   declare_parameter<double>("max_steering_angle_rad", 0.55);
@@ -35,15 +38,17 @@ KinematicsNode::on_configure(const rclcpp_lifecycle::State& /*previous_state*/) 
   base_frame_id_ = get_parameter("base_frame_id").as_string();
 
   if (update_rate_hz_ <= 0.0) {
-    RCLCPP_ERROR(get_logger(), "Parametro update_rate_hz deve ser positivo.");
+    RCLCPP_ERROR(get_logger(), "Parameter update_rate_hz must be strictly positive.");
     return CallbackReturn::FAILURE;
   }
 
   try {
-    model_.emplace(params);
+    kinematics_.emplace(params);
+    rate_limiter_.emplace(params);
   } catch (const std::invalid_argument& ex) {
-    RCLCPP_ERROR(get_logger(), "Parametros Ackermann invalidos: %s", ex.what());
-    model_.reset();
+    RCLCPP_ERROR(get_logger(), "Invalid Ackermann parameters: %s", ex.what());
+    kinematics_.reset();
+    rate_limiter_.reset();
     return CallbackReturn::FAILURE;
   }
 
@@ -61,7 +66,7 @@ KinematicsNode::on_configure(const rclcpp_lifecycle::State& /*previous_state*/) 
 
 KinematicsNode::CallbackReturn
 KinematicsNode::on_activate(const rclcpp_lifecycle::State& /*previous_state*/) {
-  if (!model_.has_value() || !odom_pub_) {
+  if (!kinematics_.has_value() || !rate_limiter_.has_value() || !odom_pub_) {
     return CallbackReturn::FAILURE;
   }
 
@@ -86,19 +91,13 @@ KinematicsNode::on_deactivate(const rclcpp_lifecycle::State& /*previous_state*/)
 
 KinematicsNode::CallbackReturn
 KinematicsNode::on_cleanup(const rclcpp_lifecycle::State& /*previous_state*/) {
-  timer_.reset();
-  cmd_vel_sub_.reset();
-  odom_pub_.reset();
-  model_.reset();
+  reset_runtime_resources();
   return CallbackReturn::SUCCESS;
 }
 
 KinematicsNode::CallbackReturn
 KinematicsNode::on_shutdown(const rclcpp_lifecycle::State& /*previous_state*/) {
-  timer_.reset();
-  cmd_vel_sub_.reset();
-  odom_pub_.reset();
-  model_.reset();
+  reset_runtime_resources();
   return CallbackReturn::SUCCESS;
 }
 
@@ -107,43 +106,31 @@ void KinematicsNode::set_target_twist(dauernav_core::Twist2D twist) noexcept {
 }
 
 void KinematicsNode::step(double dt_s, const rclcpp::Time& stamp) {
-  if (!model_.has_value() || !odom_pub_ || !odom_pub_->is_activated()) {
+  if (!kinematics_.has_value() || !rate_limiter_.has_value() || !odom_pub_ ||
+      !odom_pub_->is_activated()) {
     return;
   }
 
-  const dauernav_core::AckermannCommand desired = model_->command_from_twist(target_twist_);
-  current_command_ = model_->apply_rate_limit(current_command_, desired, dt_s);
-  pose_ = model_->integrate_pose_midpoint(pose_, current_command_, dt_s);
+  const dauernav_core::AckermannCommand desired = kinematics_->command_from_twist(target_twist_);
+  current_command_ = rate_limiter_->apply(current_command_, desired, dt_s);
 
-  const dauernav_core::Twist2D realized_twist = model_->twist_from_command(current_command_);
-  publish_odometry(stamp, realized_twist);
+  const dauernav_core::Twist2D realized_twist = kinematics_->twist_from_command(current_command_);
+  pose_ = integrator_->integrate(pose_, realized_twist, dt_s);
+
+  odom_pub_->publish(
+      odometry_to_ros_msg(pose_, realized_twist, stamp, odom_frame_id_, base_frame_id_));
 }
 
 void KinematicsNode::on_cmd_vel(const geometry_msgs::msg::Twist& msg) {
-  set_target_twist(dauernav_core::Twist2D{
-      .linear_x_mps = msg.linear.x,
-      .angular_z_rad_per_s = msg.angular.z,
-  });
+  set_target_twist(twist_from_ros_msg(msg));
 }
 
-void KinematicsNode::publish_odometry(const rclcpp::Time& stamp, dauernav_core::Twist2D twist) {
-  nav_msgs::msg::Odometry msg{};
-  msg.header.stamp = stamp;
-  msg.header.frame_id = odom_frame_id_;
-  msg.child_frame_id = base_frame_id_;
-
-  msg.pose.pose.position.x = pose_.x_m;
-  msg.pose.pose.position.y = pose_.y_m;
-  msg.pose.pose.position.z = 0.0;
-
-  tf2::Quaternion orientation;
-  orientation.setRPY(0.0, 0.0, pose_.yaw_rad);
-  msg.pose.pose.orientation = tf2::toMsg(orientation);
-
-  msg.twist.twist.linear.x = twist.linear_x_mps;
-  msg.twist.twist.angular.z = twist.angular_z_rad_per_s;
-
-  odom_pub_->publish(msg);
+void KinematicsNode::reset_runtime_resources() noexcept {
+  timer_.reset();
+  cmd_vel_sub_.reset();
+  odom_pub_.reset();
+  kinematics_.reset();
+  rate_limiter_.reset();
 }
 
 } // namespace dauernav_vehicle

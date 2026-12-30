@@ -1,21 +1,21 @@
-# Artefatos de build colcon / CMake / CI local
+# Colcon / CMake / local CI build artifacts
 build/
 install/
 log/
 compile_commands.json
 
-# Caches locais
+# Local caches
 .cache/
 .ccache/
 __pycache__/
 *.pyc
 
-# Bags e gravacoes de telemetria
+# Telemetry recordings and rosbags
 *.mcap
 *.db3
 bags/
 
-# Editor / IA (local, fora do git, seguindo a convencao do Dauer-Collect)
+# Editor / AI local configuration (kept out of version control)
 .vscode/
 .claude/
 CLAUDE.md

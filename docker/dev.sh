@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Abre o ambiente interativo de desenvolvimento do DauerNav (ROS 2 Jazzy + Gazebo Harmonic +
-# Nav2 + Foxglove), com suporte a aceleracao 3D AMD (/dev/dri) e janelas X11/Wayland.
+# Launches the interactive DauerNav development container (ROS 2 Jazzy + Gazebo Harmonic +
+# Nav2 + Foxglove) with AMD 3D acceleration (/dev/dri) and X11/Wayland GUI forwarding.
 #
-# Uso:
-#   ./docker/dev.sh              # abre bash interativo no /workspace
-#   ./docker/dev.sh <comando>    # executa comando unico dentro do container dev
+# Usage:
+#   ./docker/dev.sh              # opens an interactive bash shell in /workspace
+#   ./docker/dev.sh <command>    # executes a single command inside the dev container
 
 set -euo pipefail
 
@@ -22,7 +22,7 @@ IMAGE="$(image_tag)"
 readonly IMAGE
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  printf '== Construindo imagem de desenvolvimento %s ==\n' "$IMAGE"
+  printf '== Building development image %s ==\n' "$IMAGE"
   docker build --target dev --tag "$IMAGE" "${REPOSITORY_ROOT}/docker"
 fi
 
@@ -44,7 +44,7 @@ docker_args=(
   --workdir /workspace
 )
 
-# Passa aceleracao grafica AMD (/dev/dri) quando disponivel no host.
+# Pass through AMD GPU acceleration (/dev/dri) when available on the host.
 if [[ -d /dev/dri ]]; then
   docker_args+=(--device /dev/dri:/dev/dri)
   if getent group video >/dev/null 2>&1; then
@@ -55,7 +55,7 @@ if [[ -d /dev/dri ]]; then
   fi
 fi
 
-# Passa socket X11 quando disponivel (Gazebo / RViz2 / PlotJuggler).
+# Pass through X11 socket when available (Gazebo / RViz2 / PlotJuggler).
 if [[ -d /tmp/.X11-unix ]]; then
   docker_args+=(--volume /tmp/.X11-unix:/tmp/.X11-unix:rw)
 fi

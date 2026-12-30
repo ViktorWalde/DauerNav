@@ -1,3 +1,4 @@
+#include "dauernav_core/pose_integrator.hpp"
 #include "dauernav_vehicle/kinematics_node.hpp"
 #include "lifecycle_msgs/msg/state.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -46,6 +47,19 @@ TEST_F(KinematicsNodeFixture, DeterministicStepIntegratesPoseWhenActive) {
 
   ASSERT_EQ(node->deactivate().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE);
   ASSERT_EQ(node->cleanup().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_UNCONFIGURED);
+}
+
+TEST_F(KinematicsNodeFixture, SupportsInjectedCustomPoseIntegrator) {
+  auto node = std::make_shared<dauernav_vehicle::KinematicsNode>(
+      rclcpp::NodeOptions(), std::make_unique<dauernav_core::EulerPoseIntegrator>());
+  ASSERT_EQ(node->configure().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE);
+  ASSERT_EQ(node->activate().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
+
+  node->set_target_twist(dauernav_core::Twist2D{.linear_x_mps = 2.0, .angular_z_rad_per_s = 0.0});
+  node->step(0.25, rclcpp::Time(2000, 0, RCL_ROS_TIME));
+
+  EXPECT_NEAR(node->current_pose().x_m, 0.5, 1e-9);
+  EXPECT_NEAR(node->current_pose().y_m, 0.0, 1e-9);
 }
 
 } // namespace

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Portoes estaticos: regra de camadas, shellcheck, clang-format, cppcheck e clang-tidy.
+# Static gates: layer boundaries, modularity guardrails, shellcheck, clang-format, cppcheck, clang-tidy.
 
 set -euo pipefail
 
@@ -8,8 +8,11 @@ set +u
 source /opt/ros/jazzy/setup.bash
 set -u
 
-printf '==> [static] Regra de camadas\n'
+printf '==> [static] Architectural layer boundaries\n'
 python3 -I ci/checks/layers.py
+
+printf '==> [static] Modularity guardrails and MODULE_MAP coverage\n'
+python3 -I ci/checks/modularity.py
 
 printf '==> [static] ShellCheck\n'
 shellcheck -x docker/dev.sh ci/run-local.sh ci/jobs/*.sh tools/install-hooks.sh tools/hooks/*
@@ -30,7 +33,7 @@ cppcheck \
   -I src/dauernav_core/include \
   src/dauernav_core/src
 
-printf '==> [static] Gerando compile_commands.json via colcon\n'
+printf '==> [static] Generating compile_commands.json via colcon\n'
 colcon build \
   --base-paths src \
   --build-base build-static \

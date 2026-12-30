@@ -1,97 +1,100 @@
-# Roteiro de Desenvolvimento (M0 a M5)
+# Development Roadmap (M0 to M5)
 
-Cada marco entrega um sistema executavel, testavel e mensuravel antes de avancar para o proximo.
-Pastas e pacotes nascem apenas no marco em que entram em uso.
+Each milestone delivers an executable, testable, and measurable system before advancing to the next.
+Directories and packages are introduced only in the milestone where they become active.
 
-## M0 — Fundacao, Arquitetura e CI Local *(atual)*
-**Objetivo:** Ambiente reproduzivel, nucleo C++20 puro desacoplado de ROS, primeiro no ROS 2
-lifecycle e portoes de qualidade passando na CI local.
+## M0 — Foundation, Modular Architecture, and CI *(current)*
+**Goal:** Reproducible environment, modular pure C++20 core decoupled from ROS 2, first ROS 2
+lifecycle adapter node, enforced modularity/SOLID standards, and passing local/remote CI gates.
 
-**Entregaveis:**
-- Documentacao de arquitetura, roteiro e ADRs iniciais (`ADR-0001`..`ADR-0003`).
-- `docker/Dockerfile` multi-estagio (`ci` enxuto + `dev` completo com Gazebo Harmonic e Nav2).
-- `dauernav_core`: tipos `SE(2)`, modelo cinematico Ackermann, geometria de estercamento esquerdo/direito,
-  integrador de odometria (Euler e Runge-Kutta 2 / ponto medio) e limites fisicos.
-- `dauernav_vehicle`: pacote ROS 2 `ament_cmake` com Lifecycle Node conectando `cmd_vel` ao
-  `dauernav_core` e publicando odometria/estado de telemetria.
-- `ci/run-local.sh` com jobs `static`, `build-test` e `asan`, alem de `.github/workflows/ci.yml`.
+**Deliverables:**
+- Architecture, module map with dependency graphs, roadmap, and initial ADRs (`ADR-0001`..`ADR-0004`).
+- Multi-stage `docker/Dockerfile` (`ci` lean + `dev` full stack with Gazebo Harmonic and Nav2).
+- `dauernav_core`: single-responsibility modules for SE(2) geometry, domain validation, Ackermann
+  parameters/limits, bicycle kinematics, Ackermann inner/outer wheel steering geometry, steering
+  rate limiter, and Open/Closed `PoseIntegrator` (Euler and RK2 midpoint).
+- `dauernav_vehicle`: ROS 2 `ament_cmake` package with `odometry_converter` and `KinematicsNode`
+  lifecycle orchestrator with injected `PoseIntegrator`.
+- `ci/run-local.sh` with `static` (including `layers.py` and `modularity.py`), `build-test`, and
+  `asan`, mirrored by `.github/workflows/ci.yml`.
 
-**Criterio de pronto:** `./ci/run-local.sh pr` verde de ponta a ponta.
-
----
-
-## M1 — Veiculo Ackermann no Gazebo Harmonic + Observabilidade
-**Objetivo:** Ver o veiculo real simulado respondendo a comandos, com sensores ruidosos e
-inspecao visual em tempo real.
-
-**Entregaveis:**
-- Pacote `dauernav_description` (URDF/Xacro de veiculo Ackermann com inercia coerente e sensores:
-  LiDAR 2D, IMU, odometria de rodas).
-- Pacote `dauernav_bringup` com mundo Gazebo Harmonic (terreno/galpao com corredores e obstaculos)
-  e `ros2_control` (`ackermann_steering_controller`).
-- Ponte `foxglove_bridge` + layout salvo no Foxglove Studio e PlotJuggler mostrando *ground truth*
-  vs. odometria bruta (evidenciando deriva com escorregamento).
-
-**Criterio de pronto:** Teleoperacao fluida no Gazebo; gravacao `.mcap` reproduzivel; erro de
-odometria bruta vs. *ground truth* medido.
+**Definition of Done:** `./ci/run-local.sh pr` and GitHub Actions CI green end-to-end.
 
 ---
 
-## M2 — Estimacao de Estado (EKF) e SLAM
-**Objetivo:** Dominar incerteza, fusao sensorial e mapeamento/localizacao com sensores ruidosos.
+## M1 — Ackermann Vehicle in Gazebo Harmonic + Observability
+**Goal:** Observe the simulated vehicle responding to commands with noisy sensors and real-time
+visual inspection.
 
-**Entregaveis:**
-- Integracao do `robot_localization` (EKF fundindo odometria + IMU) e `slam_toolbox` (mapeamento e
-  modo localizacao).
-- Injetor de falhas de sensor (bias de giroscopio, perda temporaria de odometria, ruido no LiDAR).
-- **Modulo profundo (20%):** implementacao de um EKF 2D enxuto no `dauernav_core` (sem ROS)
-  comparado quantitativamente (RMSE de posicao e orientacao) contra o `robot_localization` usando
-  o mesmo `.mcap`.
+**Deliverables:**
+- `dauernav_description` package (Ackermann URDF/Xacro with coherent inertia and sensors: 2D LiDAR,
+  IMU, wheel odometry).
+- `dauernav_bringup` package with a Gazebo Harmonic world (yard/warehouse with corridors and
+  obstacles) and `ros2_control` (`ackermann_steering_controller`).
+- `foxglove_bridge` + saved Foxglove Studio and PlotJuggler layouts comparing ground truth against
+  raw wheel odometry (demonstrating slip-induced drift).
 
-**Criterio de pronto:** Mapa consistente com fechamento de loop e relatorio comparativo de RMSE
-(odometria bruta vs. EKF proprio vs. `robot_localization`).
-
----
-
-## M3 — Navegacao Autonoma Ackermann com Nav2 + Behavior Trees
-**Objetivo:** Dominar a pilha industrial de navegacao para veiculos nao-holonomicos.
-
-**Entregaveis:**
-- Configuracao completa do **Nav2** para Ackermann: **Smac Planner Hybrid-A\*** (respeitando raio
-  minimo de giro), costmaps local/global, controlador **Regulated Pure Pursuit** e **MPPI**.
-- Orquestracao de missoes com **BehaviorTree.CPP** (patrulha de waypoints, recuperacao com manobra
-  de re quando encurralado, parada segura em anomalia).
-- Bateria de cenarios de estresse headless (obstaculos surgindo no caminho, corredor estreito).
-
-**Criterio de pronto:** Taxa de sucesso >= 90% em bateria automatizada de cenarios de navegacao
-Ackermann, com metricas gravadas.
+**Definition of Done:** Smooth teleoperation in Gazebo; reproducible `.mcap` recording; raw
+odometry vs. ground-truth error quantified.
 
 ---
 
-## M4 — Plugin C++ Proprio no Nav2 (Especializacao Profunda)
-**Objetivo:** Sair do papel de configurador e comprovar dominio de engenharia estendendo o Nav2
-em C++.
+## M2 — State Estimation (EKF) and SLAM
+**Goal:** Master uncertainty modeling, sensor fusion, and mapping/localization under noisy sensors.
 
-**Entregaveis:**
-- Escrever um **plugin C++ real do Nav2** (`nav2_core::Controller`) implementado sobre o
-  `dauernav_core` — por exemplo, um controlador **Pure Pursuit com limitacao de curvatura/velocidade
-  lateral** ou um **MPC linearizado/amostrado** para Ackermann.
-- Benchmark automatizado comparando o plugin proprio contra o controlador padrao do Nav2 em erro
-  lateral (cross-track error), suavidade de estercamento e tempo de computacao por ciclo.
+**Deliverables:**
+- Integration of `robot_localization` (EKF fusing wheel odometry + IMU) and `slam_toolbox`
+  (mapping and localization modes).
+- Sensor fault injector (gyroscope bias, temporary odometry dropout, LiDAR noise).
+- **Deep engineering module (20%):** lean 2D EKF implemented inside `dauernav_core` (zero ROS)
+  quantitatively benchmarked (position and heading RMSE) against `robot_localization` on the same
+  `.mcap` dataset.
 
-**Criterio de pronto:** Plugin carregado dinamicamente pelo `controller_server` do Nav2, coberto
-por testes unitarios/integracao e benchmark documentado.
+**Definition of Done:** Consistent loop-closed map and comparative RMSE report (raw odometry vs.
+custom EKF vs. `robot_localization`).
 
 ---
 
-## M5 — Integracao Ponta a Ponta com o DauerCollect (SocketCAN / J1939)
-**Objetivo:** Fechar o ecossistema completo de maquina autonoma de campo.
+## M3 — Autonomous Ackermann Navigation with Nav2 + Behavior Trees
+**Goal:** Master the industrial navigation stack for non-holonomic vehicles.
 
-**Entregaveis:**
-- Pacote `dauernav_can_bridge` traduzindo estado de navegacao/veiculo (velocidade, angulo de
-  direcao, estado da missao, codigos de falha) para quadros **CAN 29-bit / J1939** em `vcan0`.
-- Demonstracao integrada rodando `DauerNav` + `DauerCollect` + broker MQTT em paralelo, provando
-  que quedas de broker ou `SIGKILL` no coletor nao interferem na navegacao e nao perdem telemetria.
+**Deliverables:**
+- Complete **Nav2** configuration for Ackermann kinematics: **Smac Planner Hybrid-A\*** (respecting
+  minimum turning radius), local/global costmaps, **Regulated Pure Pursuit** and **MPPI**
+  controllers.
+- Mission orchestration via **BehaviorTree.CPP** (waypoint patrol, reverse-maneuver recovery when
+  trapped, safe stop on anomaly).
+- Headless stress-test suite (dynamic obstacles appearing on path, narrow corridors).
 
-**Criterio de pronto:** Teste ponta a ponta reproduzivel documentado com video/captura Foxglove +
-telemetria MQTT conferida.
+**Definition of Done:** Success rate >= 90% across automated Ackermann navigation scenarios with
+recorded metrics.
+
+---
+
+## M4 — Custom C++ Nav2 Plugin (Deep Specialization)
+**Goal:** Move beyond configuration and demonstrate systems engineering depth by extending Nav2 in
+C++.
+
+**Deliverables:**
+- Custom **C++ Nav2 plugin** (`nav2_core::Controller`) built atop `dauernav_core` — e.g., a
+  curvature/lateral-acceleration-limited **Pure Pursuit** controller or a linearized/sampling-based
+  **MPC** for Ackermann kinematics.
+- Automated benchmark comparing the custom plugin against the stock Nav2 controller on cross-track
+  error, steering smoothness, and per-cycle compute latency.
+
+**Definition of Done:** Plugin dynamically loaded by Nav2 `controller_server`, covered by
+unit/integration tests, and documented benchmark results.
+
+---
+
+## M5 — End-to-End Integration with DauerCollect (SocketCAN / J1939)
+**Goal:** Close the full autonomous field-machine ecosystem.
+
+**Deliverables:**
+- `dauernav_can_bridge` package translating navigation/vehicle state (speed, steering angle,
+  mission state, fault codes) into **29-bit CAN / SAE J1939** frames on `vcan0`.
+- Integrated demonstration running `DauerNav` + `DauerCollect` + MQTT broker concurrently, proving
+  that broker outages or `SIGKILL` on the collector never disrupt navigation or drop telemetry.
+
+**Definition of Done:** Reproducible end-to-end test documented with Foxglove capture and verified
+MQTT telemetry delivery.
